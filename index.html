@@ -81,6 +81,15 @@ input,textarea,select{font:inherit;font-size:16px}
 .ct{font-size:14px;color:var(--mut)}.cv{font-weight:800;font-size:42px;line-height:1}
 .cd{font-size:13px;color:var(--mut);margin:6px 0 10px}.cd b{color:var(--ink)}
 .cok{width:100%;background:var(--ok);color:#fff;font-weight:700;font-size:17px}
+.cbt{display:grid;gap:8px;margin-top:12px}
+.cbt button{min-height:56px;font-size:17px;font-weight:700;border-radius:14px;border:2px solid transparent;text-align:left;padding:10px 14px}
+.cbt .m-all{background:#e3f4e7;color:#14632f;border-color:#9fd3aa}.cbt .m-all.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.cbt .m-part{background:#fff1dc;color:#8a4a00;border-color:#f3c98a}.cbt .m-part.on{background:#e98a00;color:#fff;border-color:#e98a00}
+.cbt .m-none{background:#fde6e6;color:#a01d24;border-color:#f0a9ac}.cbt .m-none.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.cbt button.dim{opacity:.55}
+.cq{margin-top:12px;font-weight:700;font-size:16px}
+.reasons.rbig button{min-height:50px;font-size:16px}
+.ttph{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:#e8f0ff;color:var(--blue);font-weight:700;font-size:17px;text-decoration:none;border-radius:12px;padding:8px 14px;min-height:44px}
 .cin{display:flex;align-items:center;gap:10px;margin-top:8px;font-weight:600}
 .cin input{flex:1;font-size:20px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;min-height:44px}
 .cs{margin-top:8px;font-size:14px}.red{color:var(--bad)}
@@ -176,7 +185,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='1.9';
+const VER='2.0';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -351,6 +360,7 @@ function openT(code){
   dr={whole:(s.res==='closed'||s.res==='skip')?s.res:'',inv:Object.assign({},s.inv||{}),why:Object.assign({},s.why||{}),note:s.note||'',
       got:s.cash?s.cash.got:null,cwhy:s.cash?s.cash.why||'':'',perm:s.perm||'',permAt:s.permAt||'',
       pinv:Object.assign({},s.pinv||{}),
+      cmode:!s.cash||s.cash.got==null?'':Number(s.cash.got)===0?'none':Number(s.cash.got)>=Number(s.cash.due)-0.005?'all':'part',
       xon:!!(s.extra&&s.extra.sum),xsum:s.extra?s.extra.sum:null,xno:s.extra?s.extra.no||'':''};
   draw();$('sheet').classList.remove('hide');$('pane').scrollTop=0;
   try{if(!(history.state&&history.state.pt))history.pushState({pt:1},'');}catch(e){}
@@ -409,13 +419,17 @@ function draw(){
   const nav=t.lat?`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lon}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.addr)}`;
   const pays=t.docs.filter(isPay);
   const dn=dueNow(),short=dr.got!=null&&!isNaN(dr.got)&&dr.got<dn-0.005;
-  const cash=!hasDue()?'':`<div class="lbl">1. Кошти — уточніть до вивантаження</div><div class="cash"><div class="ct">Забрати</div><div class="cv">${uah(dn)}</div>
+  const cash=!hasDue()?'':`<div class="lbl">1. Гроші — оберіть один варіант</div><div class="cash"><div class="ct">Забрати</div><div class="cv">${uah(dn)}</div>
     <div class="cd">${t.docs.filter(d=>d.fact&&!isPay(d)).map(d=>dr.inv[docKey(d)]==='refuse'?`<s>${esc(d.no)} по факту — ${uah(d.collect)}</s> відмова, не збирати`:`${esc(d.no)} по факту — <b>${uah(d.collect)}</b>`).join('<br>')}
     ${pays.map(d=>`<br><b>Оплата за попередні накладні — ${uah(d.collect)}</b>${d.note?' ('+esc(d.note)+')':''}`).join('')}</div>
-    <button class="cok" data-a="cashall"${dr.whole?' disabled':''}>Забрав усю суму</button>
-    <label class="cin">Забрав, ₴ <input id="got" type="number" inputmode="decimal" min="0" step="0.01" value="${dr.got==null?'':dr.got}"${dr.whole?' disabled':''}></label>
-    <div class="cs" id="cs">${cashState()}</div>
-    ${short||dr.got===0?`<div class="lbl">Чому не всю суму?</div><div class="reasons">${NOCASH.map(r=>`<button data-cw="${esc(r)}" class="${dr.cwhy===r?'on':''}">${esc(r)}</button>`).join('')}</div>`:''}</div>
+    <div class="cbt">
+      <button class="m-all${dr.cmode==='all'?' on':dr.cmode?' dim':''}" data-a="cashall"${dr.whole?' disabled':''}>✅ Забрав усю суму · ${uah(dn)}</button>
+      <button class="m-part${dr.cmode==='part'?' on':dr.cmode?' dim':''}" data-a="cashpart"${dr.whole?' disabled':''}>✏️ Забрав частину</button>
+      <button class="m-none${dr.cmode==='none'?' on':dr.cmode?' dim':''}" data-a="cashnone"${dr.whole?' disabled':''}>❌ Грошей немає</button>
+    </div>
+    ${dr.cmode==='part'?`<label class="cin">Скільки забрали, ₴ <input id="got" type="number" inputmode="decimal" min="0" step="0.01" value="${dr.got==null||dr.got===0?'':dr.got}" enterkeyhint="done"></label>
+    <div class="cs" id="cs">${cashState()}</div>`:dr.cmode==='all'?`<div class="cs" id="cs">${cashState()}</div>`:''}
+    ${(dr.cmode==='none')||(dr.cmode==='part'&&short)?`<div class="cq">${dr.cmode==='none'?'Чому немає грошей?':'Чому не всю суму?'}</div><div class="reasons rbig">${NOCASH.map(r=>`<button data-cw="${esc(r)}" class="${dr.cwhy===r?'on':''}">${esc(r)}</button>`).join('')}</div>`:''}</div>
     ${pays.map(d=>d.agent?`<div class="ag">Оплата: торговий ${esc(d.agent)}${d.phone?` · <a href="tel:${esc(d.phone.replace(/[^\d+]/g,''))}">${esc(d.phone)}</a>`:''}</div>`:'').join('')}`;
   const xtra=dr.whole?'':!dr.xon?`<div class="xt"><button class="xb" data-a="xon">＋ Інша оплата (за попередні накладні)</button></div>`:
    `<div class="xt"><div class="xbox"><div class="xh">Інша оплата<button data-a="xoff">Прибрати</button></div>
@@ -428,7 +442,7 @@ function draw(){
     ${dr.perm?`<div class="done">Дозвіл зафіксовано о ${dr.permAt}</div>`:''}</div>`:'';
   const wr=dr.whole?REASONS[dr.whole]:null;
   $('pane').innerHTML=`<div class="ptop"><button data-a="x">← До рейсу</button></div>
-  <h2>${t.n}. ${esc(pName(t))}</h2><div class="ad">${esc(t.addr)}</div>${mlTxt?`<div class="ml">по маршрутному листу № ${mlTxt}</div>`:''}
+  <h2>${t.n}. ${esc(pName(t))}</h2><div class="ad">${esc(t.addr)}</div>${t.phone?`<a class="ttph" href="tel:${esc(String(t.phone).replace(/[^\d+]/g,''))}">📞 ${esc(t.phone)}</a>`:''}${mlTxt?`<div class="ml">по маршрутному листу № ${mlTxt}</div>`:''}
   ${t.window?`<div class="win">${esc(t.window)}</div>`:''}
   <div class="facts"><div><small>Вага</small><b>${kgf(t.kg)}</b></div><div><small>Забрати</small><b>${hasDue()?uah(t.due):'—'}</b></div><div><small>Документів</small><b>${t.docs.length}</b></div></div>
   <a class="ghost" href="${nav}" target="_blank" rel="noopener">Маршрут у Google Maps</a>
@@ -461,7 +475,9 @@ $('pane').addEventListener('click',async ev=>{
     addMark(t,'Прибув',g?`GPS ${g.lat}, ${g.lon} (±${g.acc} м${d!=null?', від точки 1С '+km(d):', в 1С координат немає'})`:'GPS недоступний',g?{lat:g.lat,lon:g.lon,acc:g.acc}:{});
     render();draw();return;}
   if(a==='pin'){s.pin=true;addMark(t,'Координати',`Точка на підтвердження логісту: ${s.glat}, ${s.glon} (±${s.acc||'?'} м)`,{lat:s.glat,lon:s.glon,acc:s.acc});render();draw();toast('Точку надіслано логісту');return;}
-  if(a==='cashall'){dr.got=Math.round(dueNow()*100)/100;dr.cwhy='';dr.perm='';draw();return;}
+  if(a==='cashall'){dr.cmode='all';dr.got=Math.round(dueNow()*100)/100;dr.cwhy='';dr.perm='';draw();return;}
+  if(a==='cashpart'){dr.cmode='part';if(dr.got!=null&&dr.got>=dueNow()-0.005)dr.got=null;if(dr.got===0)dr.got=null;draw();setTimeout(()=>{const i=$('got');if(i)i.focus();},50);return;}
+  if(a==='cashnone'){dr.cmode='none';dr.got=0;draw();return;}
   if(a==='xon'){dr.xon=true;draw();setTimeout(()=>{const i=$('xsum');if(i)i.focus();},50);return;}
   if(a==='xoff'){dr.xon=false;dr.xsum=null;dr.xno='';draw();return;}
   if(b.dataset.pa){const k=b.dataset.pa,d=cur.docs.find(x=>docKey(x)===k);const full=d?Number(d.sum)||null:null;
@@ -516,7 +532,7 @@ document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.
   $('list').classList.toggle('hide',b.dataset.v!=='list');$('log').classList.toggle('hide',b.dataset.v!=='log');$('foot').classList.toggle('hide',b.dataset.v!=='list');});
 $('loginBtn').addEventListener('click',login);
 $('pin').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
-$('pane').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.pi){e.preventDefault();const o=document.querySelector('[data-pok="'+CSS.escape(e.target.dataset.pi)+'"]');if(o)o.click();}});
+$('pane').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='got'){e.preventDefault();e.target.blur();return;}if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.pi){e.preventDefault();const o=document.querySelector('[data-pok="'+CSS.escape(e.target.dataset.pi)+'"]');if(o)o.click();}});
 $('logout1').addEventListener('click',logout);
 $('reload1').addEventListener('click',()=>loadList($('pickDate').value||today()));
 $('pickDate').addEventListener('change',()=>loadList($('pickDate').value||today()));
