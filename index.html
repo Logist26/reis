@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Рейс експедитора</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--bg:#eceae6;--card:#fff;--ink:#111;--mut:#6b6662;--line:#e3dfdb;--soft:#f5f3f0;--acc:#ff4a1c;--ok:#16883e;--warn:#c98a00;--bad:#c0262d;--blue:#1f5fd1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0;letter-spacing:-.01em}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 14px}
+button:disabled{cursor:default}
+input,textarea,select{font:inherit;font-size:16px}
+.app{max-width:480px;margin:0 auto;min-height:100vh;background:var(--card);display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.hide{display:none!important}
+/* вхід */
+.login{padding:40px 20px;display:grid;gap:14px}
+.login h1{font-size:38px}
+.login p{color:var(--mut);margin:0}
+.login input{border:2px solid var(--ink);border-radius:14px;padding:14px;font-size:28px;letter-spacing:.3em;text-align:center;width:100%}
+.big{background:var(--acc);color:#fff;font-weight:700;font-size:18px;width:100%;min-height:56px}
+.big:disabled{background:#d8d3cf;color:var(--mut)}
+.err{color:var(--bad);font-weight:600;min-height:22px}
+/* шапка */
+.top{background:#111;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+.top .row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.top h1{font-size:32px}
+.sub{color:#c9c2bd;font-size:14px}
+.net{background:#2a2a2a;color:#fff;border-radius:20px;min-height:34px;padding:6px 12px;font-size:13px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.net i{width:9px;height:9px;border-radius:5px;background:#3ad16b;display:inline-block}
+.net.off i{background:var(--acc)}
+.prog{margin-top:12px;height:12px;border-radius:6px;background:#333;overflow:hidden;display:flex}
+.prog b{display:block;height:100%}
+.pl{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#c9c2bd;margin-top:6px}
+.cashtop{margin-top:6px;font-size:14px}.cashtop b{color:#ffd166;font-size:16px}
+.queue{background:var(--acc);color:#fff;font-size:14px;padding:8px 16px}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:5}
+.tabs button{flex:1;background:none;border-radius:0;color:var(--mut);font-weight:600;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+/* список */
+.list{padding:10px 12px 90px;display:grid;gap:8px}
+.tt{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--ink);padding:10px 12px;border-radius:14px;width:100%}
+.tt.next{border:2px solid var(--acc)}
+.num{width:38px;height:38px;border-radius:19px;display:grid;place-items:center;font-weight:700;background:#efedea}
+.nm{font-weight:600;line-height:1.25}
+.ad{font-size:13px;color:var(--mut)}
+.chip{font-size:12px;font-weight:600;padding:4px 8px;border-radius:10px;white-space:nowrap;text-align:right}
+.s-new{background:#efedea;color:var(--mut)}.s-here{background:#dbe7fb;color:#1f4fb0}.s-ok{background:#d5f0dd;color:#0f6a2f}
+.s-part{background:#fff0c2;color:#7a5600}.s-bad{background:#fad6d6;color:#97131a}.s-skip{background:#e5e1dd;color:#555}
+.empty{color:var(--mut);padding:30px 16px;text-align:center}
+.ev{border-bottom:1px solid var(--line);padding:10px 2px;font-size:14px}
+.ev .t{color:var(--mut);font-size:13px}.ev .q{color:var(--acc);font-size:12px;font-weight:600}
+.logv{padding:12px}
+.ghost{background:#efedea;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;min-height:44px;padding:10px 14px;font-weight:600}
+.reslist{padding:10px 12px;display:grid;gap:8px}
+/* картка точки */
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);z-index:20}
+.pane{position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;max-height:94vh;overflow:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.pane h2{font-size:26px;padding-right:40px}
+.close{position:absolute;right:10px;top:8px;background:none;color:var(--mut);font-size:26px;min-width:44px}
+.ml{font-size:13px;color:var(--blue);font-weight:700;margin-top:2px}
+.win{background:#ffe9b0;color:#4d3800;border-radius:12px;padding:8px 12px;margin-top:10px;font-weight:600;font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.facts div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.facts small{display:block;color:var(--mut);font-size:12px}.facts b{font-size:16px}
+.lbl{font-weight:700;margin:16px 0 8px;font-size:15px}
+.gps{border-radius:14px;padding:12px;margin-top:12px;font-size:14px;background:#eef3fc}
+.gps.warn{background:#fff4d6}.gps.bad{background:#fde3e3}
+.gps b{display:block;font-size:15px;margin-bottom:4px}
+.gps button{margin-top:10px;background:var(--blue);color:#fff;font-weight:600;width:100%}
+.done{color:var(--ok);font-weight:600;margin-top:6px}
+.cash{border:2px solid #111;border-radius:16px;padding:12px;background:#fffaf0}
+.ct{font-size:14px;color:var(--mut)}.cv{font-weight:800;font-size:42px;line-height:1}
+.cd{font-size:13px;color:var(--mut);margin:6px 0 10px}.cd b{color:var(--ink)}
+.cok{width:100%;background:var(--ok);color:#fff;font-weight:700;font-size:17px}
+.cin{display:flex;align-items:center;gap:10px;margin-top:8px;font-weight:600}
+.cin input{flex:1;font-size:20px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;min-height:44px}
+.cs{margin-top:8px;font-size:14px}.red{color:var(--bad)}
+.reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.reasons button{background:none;border:1px solid var(--line);color:var(--ink);min-height:40px;padding:6px 12px;border-radius:20px;font-size:14px}
+.reasons button.on{background:var(--ink);color:#fff}
+.allok{width:100%;background:#d5f0dd;color:#0f6a2f;margin-bottom:8px;font-weight:700}
+.doc{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.doc.v-ok{border-color:var(--ok)}.doc.v-part{border-color:var(--warn)}.doc.v-refuse{border-color:var(--bad)}
+.dh{font-size:15px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.k{display:inline-block;min-width:22px;border:1px solid var(--blue);color:var(--blue);border-radius:6px;text-align:center;font-size:12px;padding:0 4px;font-weight:700}
+.dm{font-size:13px;color:#555;margin-top:2px}
+.dn{font-size:13px;margin-top:4px;background:var(--soft);border-radius:8px;padding:4px 8px}
+.ag{font-size:13px;margin-top:4px}.ag a,.perm a{color:var(--blue);font-weight:700;text-decoration:none}
+.badge{font-size:12px;font-weight:700;border-radius:8px;padding:2px 7px}.b-f{background:var(--acc);color:#fff}.b-g{background:#eee;color:#555}
+.ib{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.ib button{background:var(--soft);color:var(--ink);font-weight:600;font-size:15px;padding:8px 4px;border:2px solid transparent}
+.ib button[data-v=ok].on{background:#d5f0dd;border-color:var(--ok);color:#0f6a2f}
+.ib button[data-v=part].on{background:#fff0c2;border-color:var(--warn);color:#7a5600}
+.ib button[data-v=refuse].on{background:#fad6d6;border-color:var(--bad);color:#97131a}
+.ib button:disabled{opacity:.4}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.res button{background:var(--soft);color:var(--ink);font-weight:600;border:2px solid transparent}
+.res button.on{background:#fad6d6;border-color:var(--bad);color:#97131a}
+.perm{border:2px solid var(--bad);border-radius:14px;padding:12px;margin-top:4px;font-size:14px;background:#fff1f1}
+.perm b{display:block;font-size:15px;margin-bottom:4px;color:var(--bad)}
+textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;min-height:70px}
+.foot{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.foot button{width:100%;background:#111;color:#fff;font-weight:700}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw}
+.small{font-size:12px;color:var(--mut);padding:8px 16px}
+.lnk{background:none;color:var(--mut);text-decoration:underline;min-height:36px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Вхід -->
+<section id="login" class="login hide">
+  <h1>Рейс експедитора</h1>
+  <p>Введіть свій PIN (його дає логіст).</p>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8" aria-label="PIN">
+  <div class="err" id="loginErr"></div>
+  <button class="big" id="loginBtn">Увійти</button>
+</section>
+
+<!-- Вибір рейсу -->
+<section id="pick" class="hide">
+  <header class="top"><div class="row"><div><h1 id="pickTitle">Рейси</h1><div class="sub" id="pickSub"></div></div>
+  <button class="net" id="logout1">Вийти</button></div></header>
+  <div class="reslist" id="pickList"></div>
+  <div class="small">Дата: <input type="date" id="pickDate"> <button class="lnk" id="reload1">Оновити</button></div>
+</section>
+
+<!-- Рейс -->
+<section id="main" class="hide">
+  <header class="top">
+    <div class="row">
+      <div><h1 id="title"></h1><div class="sub" id="sub"></div></div>
+      <button class="net" id="net"><i></i><span>Зв'язок є</span></button>
+    </div>
+    <div class="prog" id="prog"></div>
+    <div class="pl"><span id="progTxt"></span><span id="kgTxt"></span></div>
+    <div class="cashtop" id="cashTxt"></div>
+  </header>
+  <div class="queue hide" id="queue"></div>
+  <nav class="tabs"><button class="on" data-v="list">Точки</button><button data-v="log">Журнал</button></nav>
+  <main id="list" class="list"></main>
+  <section id="log" class="logv hide"></section>
+  <div class="foot" id="foot"><button id="next">До наступної точки</button></div>
+</section>
+
+<div class="sheet hide" id="sheet"><div class="pane" id="pane" role="dialog" aria-modal="true"></div></div>
+<div class="toast hide" id="toast"></div>
+</div>
+
+<script>
+{
+// ===== Налаштування =====
+const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
+const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
+const VER='1.0';
+const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
+  refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
+  closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
+  skip:['Не встигли','Погана дорога','Перенесли на інший день','Попросили не їхати']};
+const NOCASH=['Немає грошей','Заплатять пізніше','Оплатять на рахунок','Немає власника','Не згодні з сумою'];
+const RES={ok:'Вивантажено',part:'Частково',refuse:'Відмова',closed:'Закрито',skip:'Не заїжджали'};
+const IRES={ok:'Прийняли',part:'Частково',refuse:'Відмова'};
+const ORES={ok:'Виконано',refuse:'Не виконано'};
+
+// ===== Сховище в телефоні =====
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+          set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+let pin=ls.get('pin',''), exp=ls.get('exp','');
+let reis=null;          // поточний рейс (з 1С)
+let st={};              // стан точок {code:{arr,glat,glon,acc,res,inv:{},why:{},note,cash:{got,due,why},perm,permAt,pin}}
+let queue=ls.get('queue',[]);  // відмітки, що чекають відправки
+let log=[];
+
+const $=id=>document.getElementById(id);
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uah=v=>(Math.round(Number(v||0)*100)/100).toLocaleString('uk-UA',{minimumFractionDigits:0,maximumFractionDigits:2})+' ₴';
+const kgf=v=>Math.round(Number(v||0)).toLocaleString('uk-UA')+' кг';
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
+const hm=d=>{d=d||new Date();return pad(d.getHours())+':'+pad(d.getMinutes());};
+const stamp=()=>{const d=new Date();return today()+' '+hm(d)+':'+pad(d.getSeconds());};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const dist=(a,b,c,d)=>{if(!a||!c)return null;const dy=(c-a)*111320,dx=(d-b)*111320*Math.cos(a*Math.PI/180);return Math.round(Math.hypot(dx,dy));};
+const km=m=>m>=1000?(m/1000).toFixed(1).replace('.',',')+' км':m+' м';
+function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.add('hide'),2800);}
+function show(id){['login','pick','main'].forEach(x=>$(x).classList.toggle('hide',x!==id));}
+
+// ===== Зв'язок з таблицею =====
+async function apiGet(params){
+  const u=API+'?'+new URLSearchParams(params).toString();
+  const r=await fetch(u,{redirect:'follow'});return r.json();
+}
+async function apiPost(body){
+  const r=await fetch(API,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  return r.json();
+}
+
+// ===== Типи документів =====
+const isPay=d=>/оплата за попередні/i.test(d.type);
+const isInv=d=>/накладна/i.test(d.type)&&!isPay(d);
+const isOther=d=>!isPay(d)&&!isInv(d);
+const docKey=d=>d.id||d.no;
+
+// ===== Вхід і завантаження рейсів =====
+async function login(){
+  const p=$('pin').value.trim();if(!p){$('loginErr').textContent='Введіть PIN';return;}
+  $('loginBtn').disabled=true;$('loginErr').textContent='';
+  try{const r=await apiGet({action:'my',pin:p,date:today()});
+    if(!r.ok){$('loginErr').textContent=r.error||'Помилка';return;}
+    pin=p;exp=r.expeditor;ls.set('pin',pin);ls.set('exp',exp);gotList(r);
+  }catch(e){$('loginErr').textContent='Немає зв\'язку. Спробуйте, коли буде інтернет.';}
+  finally{$('loginBtn').disabled=false;}
+}
+async function loadList(date){
+  try{const r=await apiGet({action:'my',pin,date});
+    if(!r.ok){if(/PIN/.test(r.error||'')){logout();return;}toast(r.error||'Помилка');return;}
+    gotList(r);
+  }catch(e){
+    const c=ls.get('reis',null);
+    if(c){openReis(c,ls.get('marks_'+c.id,[]));toast('Немає зв\'язку — показано збережений рейс');}
+    else{show('pick');$('pickList').innerHTML='<div class="empty">Немає зв\'язку. Рейс завантажиться, коли з\'явиться інтернет.</div>';}
+  }
+}
+function gotList(r){
+  const list=r.reis||[];
+  if(list.length===1){openReis(list[0],r.marks||[]);return;}
+  show('pick');$('pickTitle').textContent=exp;$('pickSub').textContent='Рейси на '+r.date.split('-').reverse().join('.');
+  $('pickDate').value=r.date;
+  $('pickList').innerHTML=list.length?list.map((x,i)=>`<button class="tt" data-i="${i}"><span class="num">${i+1}</span><span><div class="nm">Рейс ${esc(x.reis)}</div><div class="ad">${esc(x.car)} · ${x.points.length} точок</div></span><span class="chip s-new">${uah(x.points.reduce((a,t)=>a+Number(t.due||0),0))}</span></button>`).join('')
+    :'<div class="empty">На цю дату рейсів для вас немає. Якщо логіст щойно відправив рейс — натисніть «Оновити».</div>';
+  $('pickList').onclick=ev=>{const b=ev.target.closest('[data-i]');if(b)openReis(list[+b.dataset.i],r.marks||[]);};
+}
+function logout(){pin='';exp='';ls.set('pin','');ls.set('exp','');reis=null;show('login');}
+
+// ===== Стан рейсу =====
+function openReis(r,serverMarks){
+  reis=r;ls.set('reis',r);
+  st=ls.get('st_'+r.id,{});log=ls.get('log_'+r.id,[]);
+  // якщо в телефоні нічого немає (новий телефон / очистили) — відновлюємо з відміток у таблиці
+  if(!Object.keys(st).length&&serverMarks&&serverMarks.length){
+    serverMarks.forEach(m=>{try{const d=JSON.parse(m.data);applyMark(d);}catch(e){}});
+  }
+  ls.set('marks_'+r.id,serverMarks||[]);
+  saveSt();show('main');render();
+}
+function applyMark(m){
+  if(!m||!m.code)return;const s=st[m.code]||(st[m.code]={});
+  if(m.event==='Прибув'){s.arr=m.hm;s.glat=m.lat;s.glon=m.lon;s.acc=m.acc;}
+  else if(m.event==='Координати'){s.pin=true;}
+  else if(m.state){Object.assign(s,m.state);}
+  log.unshift({time:m.hm,code:m.code,name:m.point,n:m.n,txt:m.text,sent:true});
+}
+function saveSt(){if(!reis)return;ls.set('st_'+reis.id,st);ls.set('log_'+reis.id,log);ls.set('queue',queue);}
+const S=t=>st[t.code]||{};
+const nextT=()=>reis.points.find(t=>!S(t).res);
+
+// ===== Відмітки: черга і відправка =====
+function addMark(t,event,text,extra){
+  const m=Object.assign({uid:uid(),ts:stamp(),hm:hm(),reis:reis.reis,reisId:reis.id,code:t.code,point:t.name,n:t.n,event,text},extra||{});
+  queue.push(m);log.unshift({time:m.hm,code:t.code,name:t.name,n:t.n,txt:event+(text?': '+text:''),sent:false,uid:m.uid});
+  saveSt();flush();
+}
+let flushing=false;
+async function flush(){
+  if(flushing||!queue.length||!pin)return renderTop();
+  flushing=true;
+  try{const batch=queue.slice(0,20);
+    const r=await apiPost({action:'mark',pin,marks:batch});
+    if(r.ok){const ok=new Set(r.saved||[]);queue=queue.filter(m=>!ok.has(m.uid));log.forEach(e=>{if(e.uid&&ok.has(e.uid))e.sent=true;});online=true;}
+  }catch(e){online=false;}
+  flushing=false;saveSt();render();
+  if(queue.length&&online)setTimeout(flush,500);
+}
+let online=navigator.onLine!==false;
+window.addEventListener('online',()=>{online=true;flush();});
+window.addEventListener('offline',()=>{online=false;renderTop();});
+setInterval(()=>{if(queue.length)flush();},30000);
+
+// ===== GPS =====
+function getGPS(){return new Promise(res=>{
+  if(!navigator.geolocation)return res(null);
+  navigator.geolocation.getCurrentPosition(p=>res({lat:+p.coords.latitude.toFixed(6),lon:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),
+    ()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:30000});});}
+
+// ===== Малювання =====
+function chip(t){const s=S(t);
+  if(s.res){const c={ok:'s-ok',part:'s-part',refuse:'s-bad',closed:'s-bad',skip:'s-skip'}[s.res];return `<span class="chip ${c}">${RES[s.res]}</span>`;}
+  if(s.arr)return `<span class="chip s-here">На точці ${s.arr}</span>`;
+  return `<span class="chip s-new">${kgf(t.kg)}${Number(t.due)?'<br>'+uah(t.due):''}</span>`;}
+function renderTop(){
+  if(!reis)return;
+  $('title').textContent='Рейс '+reis.reis;
+  $('sub').textContent=reis.date.split('-').reverse().join('.')+' · '+(reis.car||'')+' · '+exp;
+  const P=reis.points,n=P.length,c={ok:0,part:0,bad:0,skip:0};let kg=0,got=0;
+  P.forEach(t=>{const s=S(t);if(s.cash&&s.cash.got)got+=Number(s.cash.got);if(!s.res)return;
+    if(s.res==='ok'||s.res==='part'){s.res==='ok'?c.ok++:c.part++;t.docs.filter(isInv).forEach(d=>{const v=(s.inv||{})[docKey(d)];kg+=v==='ok'?Number(d.kg):v==='part'?Number(d.kg)/2:0;});}
+    else if(s.res==='skip')c.skip++;else c.bad++;});
+  const w=k=>(k/n*100)+'%';
+  $('prog').innerHTML=`<b style="width:${w(c.ok)};background:#3ad16b"></b><b style="width:${w(c.part)};background:#f0b429"></b><b style="width:${w(c.bad)};background:#ff4a1c"></b><b style="width:${w(c.skip)};background:#888"></b>`;
+  $('progTxt').textContent=`Пройдено ${c.ok+c.part+c.bad+c.skip} з ${n} точок`;
+  $('kgTxt').textContent=`Вивантажено ${kgf(kg)} з ${kgf(P.reduce((a,t)=>a+Number(t.kg||0),0))}`;
+  $('cashTxt').innerHTML=`Готівка в машині: <b>${uah(got)}</b> з ${uah(P.reduce((a,t)=>a+Number(t.due||0),0))} до збору`;
+  $('net').classList.toggle('off',!online);$('net').querySelector('span').textContent=online?'Зв\'язок є':'Немає зв\'язку';
+  $('queue').classList.toggle('hide',!queue.length);
+  $('queue').textContent=`Не відправлено відміток: ${queue.length}. Відправляться самі, коли з'явиться інтернет.`;
+}
+function renderList(){
+  const nx=nextT();
+  $('list').innerHTML=reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(t.name)}</div><div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
+    +'<div class="small">Версія '+VER+' · <button class="lnk" id="refresh">Оновити рейс з 1С</button> · <button class="lnk" id="logout2">Вийти</button></div>';
+}
+function renderLog(){
+  $('log').innerHTML=log.length?log.map(e=>`<div class="ev"><div class="t">${esc(e.time)} · точка ${e.n} · ${esc(e.name)}</div><b>${esc(e.txt)}</b>${e.sent?'':'<div class="q">чекає відправки</div>'}</div>`).join('')
+    :'<div class="empty">Тут з\'являтиметься кожна відмітка — саме це отримує 1С.</div>';
+}
+function render(){renderTop();renderList();renderLog();}
+
+// ===== Картка точки =====
+let cur=null,dr={};
+function openT(code){
+  cur=reis.points.find(t=>t.code===code);const s=S(cur);
+  dr={whole:(s.res==='closed'||s.res==='skip')?s.res:'',inv:Object.assign({},s.inv||{}),why:Object.assign({},s.why||{}),note:s.note||'',
+      got:s.cash?s.cash.got:null,cwhy:s.cash?s.cash.why||'':'',perm:s.perm||'',permAt:s.permAt||''};
+  draw();$('sheet').classList.remove('hide');
+}
+const work=()=>cur.docs.filter(d=>!isPay(d));
+function dueNow(){return cur.docs.reduce((a,d)=>a+(isPay(d)?Number(d.collect||0):(d.fact&&dr.inv[docKey(d)]!=='refuse'?Number(d.collect||0):0)),0);}
+const hasDue=()=>Number(cur.due)>0;
+function cashOk(){if(!hasDue())return true;if(dr.got==null||isNaN(dr.got))return false;return dr.got>=dueNow()-0.005||!!dr.cwhy;}
+function needPerm(){if(!hasDue()||dr.whole)return false;if(dr.got==null||isNaN(dr.got)||dr.got>=dueNow()-0.005)return false;
+  return cur.docs.filter(isInv).some(d=>dr.inv[docKey(d)]==='ok'||dr.inv[docKey(d)]==='part');}
+function ready(){if(dr.whole)return true;return cashOk()&&work().every(d=>dr.inv[docKey(d)])&&(!needPerm()||!!dr.perm);}
+function saveTxt(){return ready()?'Зберегти і далі':!dr.whole&&!cashOk()?'Відмітьте кошти':needPerm()&&!dr.perm&&work().every(d=>dr.inv[docKey(d)])?'Потрібен дозвіл логіста':'Відмітьте всі документи';}
+function cashState(){if(dr.got==null||isNaN(dr.got))return 'Ще не відмічено';const r=dueNow()-dr.got;
+  return r>0.005?`Забрав <b>${uah(dr.got)}</b> · не доотримано <b class="red">${uah(r)}</b>`:r<-0.005?`Забрав <b>${uah(dr.got)}</b> · більше на ${uah(-r)} — перевірте`:`Забрав усю суму <b>${uah(dr.got)}</b>`;}
+function gpsBlock(t,s){
+  if(!s.arr)return `<div class="gps"><b>Координати точки</b>${t.lat?'Після «Прибув» телефон порівняє свій GPS з точкою в 1С.':'В 1С координат немає — після «Прибув» запропонуємо зберегти.'}</div>`;
+  if(s.glat==null)return `<div class="gps warn"><b>Телефон не дав GPS</b>Увімкніть геолокацію для браузера і натисніть «Прибув» ще раз на наступній точці.</div>`;
+  if(s.pin)return `<div class="gps"><b>Ви тут: ${s.glat}, ${s.glon}</b><div class="done">Точку надіслано логісту на підтвердження.</div></div>`;
+  const d=dist(t.lat,t.lon,s.glat,s.glon);
+  if(d==null)return `<div class="gps warn"><b>В 1С координат цієї точки немає</b>Якщо ви біля входу в магазин — збережіть, логіст підтвердить.<button data-a="pin">Я біля магазину — зберегти точку</button></div>`;
+  if(d>2000)return `<div class="gps bad"><b>GPS показує ${km(d)} від точки в 1С</b>Схоже на підміну GPS або в 1С інша точка. Якщо ви точно біля цього магазину — збережіть, логіст перевірить.<button data-a="pin">Я точно біля магазину — зберегти</button></div>`;
+  if(d>150)return `<div class="gps warn"><b>Ви за ${km(d)} від точки в 1С</b>Схоже, в 1С точка неточна. Якщо ви біля входу — збережіть, логіст підтвердить.<button data-a="pin">Я біля магазину — зберегти точку</button></div>`;
+  return `<div class="gps"><b>Ви на місці — ${km(d)} від точки в 1С</b></div>`;
+}
+function docCard(d){
+  const k=docKey(d),v=dr.whole?'':dr.inv[k]||'';const opts=isOther(d)?ORES:IRES;
+  const badge=d.fact?'<span class="badge b-f">по факту</span>':/акційна|бонусна/i.test(d.type)?'<span class="badge b-g">без оплати</span>':isInv(d)?'<span class="badge b-g">відстрочка</span>':'';
+  const rs=(v==='part'||v==='refuse')&&isInv(d)?REASONS[v]:null;
+  return `<div class="doc${v?' v-'+v:''}"><div class="dh">${d.ml?`<span class="k">${d.ml}</span>`:''}<b>${esc(d.type)} ${esc(d.no)}</b>${badge}</div>
+  <div class="dm">${esc(d.client)}${Number(d.kg)?' · '+kgf(d.kg):''}${Number(d.sum)?' · '+uah(d.sum):''}</div>
+  ${d.note?`<div class="dn">${esc(d.note)}</div>`:''}
+  ${d.agent?`<div class="ag">Торговий: ${esc(d.agent)}${d.phone?` · <a href="tel:${esc(d.phone.replace(/[^\d+]/g,''))}">${esc(d.phone)}</a>`:''}</div>`:''}
+  <div class="ib" style="grid-template-columns:repeat(${Object.keys(opts).length},minmax(0,1fr))">${Object.keys(opts).map(o=>`<button data-d="${esc(k)}" data-v="${o}" class="${v===o?'on':''}"${dr.whole?' disabled':''}>${opts[o]}</button>`).join('')}</div>
+  ${rs?`<div class="reasons">${rs.map(r=>`<button data-wd="${esc(k)}" data-w="${esc(r)}" class="${dr.why[k]===r?'on':''}">${esc(r)}</button>`).join('')}</div>`:''}</div>`;
+}
+function draw(){
+  const t=cur,s=S(t);const W=work();
+  const mlN=t.docs.filter(d=>d.ml).map(d=>d.ml);const mlTxt=mlN.length?(Math.min(...mlN)===Math.max(...mlN)?mlN[0]:Math.min(...mlN)+'–'+Math.max(...mlN)):'';
+  const nav=t.lat?`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lon}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.addr)}`;
+  const pays=t.docs.filter(isPay);
+  const dn=dueNow(),short=dr.got!=null&&!isNaN(dr.got)&&dr.got<dn-0.005;
+  const cash=!hasDue()?'':`<div class="lbl">1. Кошти — уточніть до вивантаження</div><div class="cash"><div class="ct">Забрати</div><div class="cv">${uah(dn)}</div>
+    <div class="cd">${t.docs.filter(d=>d.fact&&!isPay(d)).map(d=>dr.inv[docKey(d)]==='refuse'?`<s>${esc(d.no)} по факту — ${uah(d.collect)}</s> відмова, не збирати`:`${esc(d.no)} по факту — <b>${uah(d.collect)}</b>`).join('<br>')}
+    ${pays.map(d=>`<br><b>Оплата за попередні накладні — ${uah(d.collect)}</b>${d.note?' ('+esc(d.note)+')':''}`).join('')}</div>
+    <button class="cok" data-a="cashall"${dr.whole?' disabled':''}>Забрав усю суму</button>
+    <label class="cin">Забрав, ₴ <input id="got" type="number" inputmode="decimal" min="0" step="0.01" value="${dr.got==null?'':dr.got}"${dr.whole?' disabled':''}></label>
+    <div class="cs" id="cs">${cashState()}</div>
+    ${short||dr.got===0?`<div class="lbl">Чому не всю суму?</div><div class="reasons">${NOCASH.map(r=>`<button data-cw="${esc(r)}" class="${dr.cwhy===r?'on':''}">${esc(r)}</button>`).join('')}</div>`:''}</div>
+    ${pays.map(d=>d.agent?`<div class="ag">Оплата: торговий ${esc(d.agent)}${d.phone?` · <a href="tel:${esc(d.phone.replace(/[^\d+]/g,''))}">${esc(d.phone)}</a>`:''}</div>`:'').join('')}`;
+  const perm=needPerm()?`<div class="perm"><b>Грошей не вистачає — вивантаження лише з дозволу логіста</b>Зателефонуйте: ${LOGISTS.map(n=>`<a href="tel:${n.replace(/-/g,'')}">${n}</a>`).join(' · ')}
+    <div class="lbl">Хто з логістів дозволив?</div><div class="reasons">${LOGISTS.map(n=>`<button data-perm="${n}" class="${dr.perm===n?'on':''}">Логіст ${n}</button>`).join('')}</div>
+    ${dr.perm?`<div class="done">Дозвіл зафіксовано о ${dr.permAt}</div>`:''}</div>`:'';
+  const wr=dr.whole?REASONS[dr.whole]:null;
+  $('pane').innerHTML=`<button class="close" data-a="x" aria-label="Закрити">×</button>
+  <h2>${t.n}. ${esc(t.name)}</h2><div class="ad">${esc(t.addr)}</div>${mlTxt?`<div class="ml">по маршрутному листу № ${mlTxt}</div>`:''}
+  ${t.window?`<div class="win">${esc(t.window)}</div>`:''}
+  <div class="facts"><div><small>Вага</small><b>${kgf(t.kg)}</b></div><div><small>Забрати</small><b>${hasDue()?uah(t.due):'—'}</b></div><div><small>Документів</small><b>${t.docs.length}</b></div></div>
+  <a class="ghost" href="${nav}" target="_blank" rel="noopener">Маршрут у Google Maps</a>
+  <div style="margin-top:12px">${s.arr?`<button class="big" disabled>Прибув о ${s.arr}</button>`:`<button class="big" data-a="arr">Прибув</button>`}</div>
+  ${gpsBlock(t,s)}
+  ${cash}
+  <div class="lbl">${hasDue()?'2. ':''}${W.length>1?'Документи — відмітьте кожен':'Документ'}</div>
+  ${W.filter(isInv).length>1?`<button class="allok" data-a="allok"${dr.whole?' disabled':''}>Усі накладні прийняли</button>`:''}
+  ${W.map(docCard).join('')}
+  ${perm}
+  <div class="lbl">Або вся точка</div>
+  <div class="res">${['closed','skip'].map(k=>`<button data-r="${k}" class="${dr.whole===k?'on':''}">${RES[k]}</button>`).join('')}</div>
+  ${wr?`<div class="reasons">${wr.map(r=>`<button data-wd="*" data-w="${esc(r)}" class="${dr.why['*']===r?'on':''}">${esc(r)}</button>`).join('')}</div>`:''}
+  <div class="lbl">Примітка</div><textarea id="note" placeholder="Напр.: приймати лише до 14:00, вхід з двору">${esc(dr.note)}</textarea>
+  <button class="big" id="sv" data-a="save" style="margin-top:16px"${ready()?'':' disabled'}>${saveTxt()}</button>`;
+}
+
+$('pane').addEventListener('click',async ev=>{
+  const b=ev.target.closest('button');if(!b||b.disabled)return;const t=cur,a=b.dataset.a;
+  const s=st[t.code]||(st[t.code]={});
+  if($('note'))dr.note=$('note').value;
+  if(a==='x'){$('sheet').classList.add('hide');return;}
+  if(a==='arr'){b.disabled=true;b.textContent='Визначаю GPS…';
+    const g=await getGPS();s.arr=hm();
+    if(g){s.glat=g.lat;s.glon=g.lon;s.acc=g.acc;}else{s.glat=null;}
+    const d=g?dist(t.lat,t.lon,g.lat,g.lon):null;
+    addMark(t,'Прибув',g?`GPS ${g.lat}, ${g.lon} (±${g.acc} м${d!=null?', від точки 1С '+km(d):', в 1С координат немає'})`:'GPS недоступний',g?{lat:g.lat,lon:g.lon,acc:g.acc}:{});
+    render();draw();return;}
+  if(a==='pin'){s.pin=true;addMark(t,'Координати',`Точка на підтвердження логісту: ${s.glat}, ${s.glon} (±${s.acc||'?'} м)`,{lat:s.glat,lon:s.glon,acc:s.acc});render();draw();toast('Точку надіслано логісту');return;}
+  if(a==='cashall'){dr.got=Math.round(dueNow()*100)/100;dr.cwhy='';dr.perm='';draw();return;}
+  if(b.dataset.cw){dr.cwhy=b.dataset.cw;draw();return;}
+  if(b.dataset.perm){dr.perm=b.dataset.perm;dr.permAt=hm();draw();return;}
+  if(a==='allok'){t.docs.filter(isInv).forEach(d=>{dr.inv[docKey(d)]='ok';delete dr.why[docKey(d)];});draw();return;}
+  if(b.dataset.d){const k=b.dataset.d;dr.inv[k]=dr.inv[k]===b.dataset.v?'':b.dataset.v;if(!dr.inv[k])delete dr.inv[k];delete dr.why[k];draw();return;}
+  if(b.dataset.r){dr.whole=dr.whole===b.dataset.r?'':b.dataset.r;delete dr.why['*'];draw();return;}
+  if(b.dataset.w){dr.why[b.dataset.wd]=b.dataset.w;draw();return;}
+  if(a==='save'){if(!ready())return;
+    const derive=()=>{const v=t.docs.filter(isInv).map(d=>dr.inv[docKey(d)]);if(!v.length){const o=work().map(d=>dr.inv[docKey(d)]);return o.every(x=>x==='ok')?'ok':'part';}
+      if(v.every(x=>x==='ok'))return 'ok';if(v.every(x=>x==='refuse'))return 'refuse';return 'part';};
+    const res=dr.whole||derive();
+    const np=needPerm();
+    const state={res,inv:dr.whole?{}:dr.inv,why:dr.why,note:dr.note.trim(),
+      cash:hasDue()&&!dr.whole?{got:dr.got,due:Math.round(dueNow()*100)/100,why:dr.got<dueNow()-0.005?dr.cwhy:''}:null,perm:np?dr.perm:'',permAt:np?dr.permAt:''};
+    if(!s.arr&&res!=='skip')s.arr=hm();
+    Object.assign(s,state);
+    const det=dr.whole?(dr.why['*']?' — '+dr.why['*']:''):': '+work().map(d=>`${d.no} — ${(isOther(d)?ORES:IRES)[dr.inv[docKey(d)]].toLowerCase()}${dr.why[docKey(d)]?' ('+dr.why[docKey(d)]+')':''}`).join('; ');
+    const cl=state.cash?`. Кошти: забрав ${uah(state.cash.got)} з ${uah(state.cash.due)}${state.cash.why?' ('+state.cash.why+')':''}`:'';
+    const pl=np?`. Вивантажено без повної оплати з дозволу логіста ${dr.perm} (о ${dr.permAt})`:'';
+    addMark(t,RES[res],det.replace(/^: /,'')+cl+pl+(state.note?'. Примітка: '+state.note:''),{state,got:state.cash?state.cash.got:'',due:state.cash?state.cash.due:''});
+    $('sheet').classList.add('hide');render();const nx=nextT();toast(nx?`Далі: ${nx.n}. ${nx.name}`:'Усі точки пройдено');}
+});
+$('pane').addEventListener('input',ev=>{if(ev.target.id!=='got')return;const v=ev.target.value;dr.got=v===''?null:parseFloat(v.replace(',','.'));
+  $('cs').innerHTML=cashState();$('sv').disabled=!ready();$('sv').textContent=saveTxt();});
+$('pane').addEventListener('change',ev=>{if(ev.target.id==='got'){dr.note=$('note').value;draw();}});
+$('sheet').addEventListener('click',ev=>{if(ev.target.id==='sheet')$('sheet').classList.add('hide');});
+$('list').addEventListener('click',ev=>{
+  if(ev.target.id==='refresh'){loadList(reis?reis.date:today());return;}
+  if(ev.target.id==='logout2'){if(queue.length){toast('Спершу дочекайтесь відправки відміток');return;}logout();return;}
+  const b=ev.target.closest('.tt');if(b)openT(b.dataset.c);});
+$('next').addEventListener('click',()=>{const nx=nextT();if(nx)openT(nx.code);else toast('Усі точки пройдено');});
+$('net').addEventListener('click',()=>{flush();toast(queue.length?'Відправляю…':'Усе відправлено');});
+document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  $('list').classList.toggle('hide',b.dataset.v!=='list');$('log').classList.toggle('hide',b.dataset.v!=='log');$('foot').classList.toggle('hide',b.dataset.v!=='list');});
+$('loginBtn').addEventListener('click',login);
+$('pin').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+$('logout1').addEventListener('click',logout);
+$('reload1').addEventListener('click',()=>loadList($('pickDate').value||today()));
+$('pickDate').addEventListener('change',()=>loadList($('pickDate').value||today()));
+
+// ===== Старт =====
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+if(!pin)show('login');
+else{const c=ls.get('reis',null);
+  if(c&&c.date===today()){openReis(c,[]);loadList(today());}else loadList(today());}
+flush();
+}
+</script>
+</body>
+</html>
