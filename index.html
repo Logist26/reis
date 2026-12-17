@@ -175,7 +175,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='1.6';
+const VER='1.7';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -223,6 +223,8 @@ async function apiPost(body){
 const isPay=d=>d.kind?d.kind==='pay':/оплата за попередні/i.test(d.type);
 const tName=d=>!d.kind&&/развоз товар|розвіз товар/i.test(d.type)?'Накладна':d.type;
 const isInv=d=>d.kind?d.kind==='inv':/накладна|развоз товар|розвіз товар/i.test(d.type)&&!isPay(d);
+// назва точки: «контрагент з документів / торгова точка»
+function pName(t){const cs=[];(t.docs||[]).forEach(d=>{const c=String(d.client||'').trim();if(c&&!cs.includes(c))cs.push(c);});return (cs.length?cs.join(', ')+' / ':'')+t.name;}
 const isOther=d=>!isPay(d)&&!isInv(d);
 const docKey=d=>d.id||d.no;
 
@@ -282,7 +284,7 @@ const nextT=()=>reis.points.find(t=>!S(t).res);
 // ===== Відмітки: черга і відправка =====
 function addMark(t,event,text,extra){
   const m=Object.assign({uid:uid(),ts:stamp(),hm:hm(),reis:reis.reis,reisId:reis.id,code:t.code,point:t.name,n:t.n,event,text},extra||{});
-  queue.push(m);log.unshift({time:m.hm,code:t.code,name:t.name,n:t.n,txt:event+(text?': '+text:''),sent:false,uid:m.uid});
+  queue.push(m);log.unshift({time:m.hm,code:t.code,name:pName(t),n:t.n,txt:event+(text?': '+text:''),sent:false,uid:m.uid});
   saveSt();flush();
 }
 let flushing=false;
@@ -331,7 +333,7 @@ function renderTop(){
 }
 function renderList(){
   const nx=nextT();
-  $('list').innerHTML=reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(t.name)}</div><div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
+  $('list').innerHTML=reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(pName(t))}</div><div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
     +'<div class="small">Версія '+VER+' · <button class="lnk" id="refresh">Оновити рейс з 1С</button> · <button class="lnk" id="logout2">Вийти</button></div>';
 }
 function renderLog(){
@@ -423,7 +425,7 @@ function draw(){
     ${dr.perm?`<div class="done">Дозвіл зафіксовано о ${dr.permAt}</div>`:''}</div>`:'';
   const wr=dr.whole?REASONS[dr.whole]:null;
   $('pane').innerHTML=`<div class="ptop"><button data-a="x">← До рейсу</button></div>
-  <h2>${t.n}. ${esc(t.name)}</h2><div class="ad">${esc(t.addr)}</div>${mlTxt?`<div class="ml">по маршрутному листу № ${mlTxt}</div>`:''}
+  <h2>${t.n}. ${esc(pName(t))}</h2><div class="ad">${esc(t.addr)}</div>${mlTxt?`<div class="ml">по маршрутному листу № ${mlTxt}</div>`:''}
   ${t.window?`<div class="win">${esc(t.window)}</div>`:''}
   <div class="facts"><div><small>Вага</small><b>${kgf(t.kg)}</b></div><div><small>Забрати</small><b>${hasDue()?uah(t.due):'—'}</b></div><div><small>Документів</small><b>${t.docs.length}</b></div></div>
   <a class="ghost" href="${nav}" target="_blank" rel="noopener">Маршрут у Google Maps</a>
@@ -489,7 +491,7 @@ $('pane').addEventListener('click',async ev=>{
       +(state.extra?`. Інша оплата: ${uah(state.extra.sum)}${state.extra.no?' ('+state.extra.no+')':''}`:'');
     const pl=np?`. Вивантажено без повної оплати з дозволу логіста ${dr.perm} (о ${dr.permAt})`:'';
     addMark(t,RES[res],det.replace(/^: /,'')+cl+xl+pl+(state.note?'. Примітка: '+state.note:''),{state,got:state.cash?state.cash.got:'',due:state.cash?state.cash.due:''});
-    closeT();render();const nx=nextT();toast(nx?`Далі: ${nx.n}. ${nx.name}`:'Усі точки пройдено');}
+    closeT();render();const nx=nextT();toast(nx?`Далі: ${nx.n}. ${pName(nx)}`:'Усі точки пройдено');}
 });
 $('pane').addEventListener('input',ev=>{
   if(ev.target.dataset&&ev.target.dataset.pi){const v=ev.target.value;dr.pinv[ev.target.dataset.pi]=v===''?null:parseFloat(v.replace(',','.'));
