@@ -88,6 +88,7 @@ input,textarea,select{font:inherit;font-size:16px}
 .cbt .m-none{background:#fde6e6;color:#a01d24;border-color:#f0a9ac}.cbt .m-none.on{background:var(--bad);color:#fff;border-color:var(--bad)}
 .cbt button.dim{opacity:.55}
 .cq{margin-top:12px;font-weight:700;font-size:16px}
+.gok{background:#e98a00;color:#fff;font-weight:700;font-size:17px;min-height:48px;min-width:64px;border-radius:12px}
 .reasons.rbig button{min-height:50px;font-size:16px}
 .ttph{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:#e8f0ff;color:var(--blue);font-weight:700;font-size:17px;text-decoration:none;border-radius:12px;padding:8px 14px;min-height:44px}
 .cin{display:flex;align-items:center;gap:10px;margin-top:8px;font-weight:600}
@@ -185,7 +186,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='2.0';
+const VER='2.1';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -427,9 +428,9 @@ function draw(){
       <button class="m-part${dr.cmode==='part'?' on':dr.cmode?' dim':''}" data-a="cashpart"${dr.whole?' disabled':''}>✏️ Забрав частину</button>
       <button class="m-none${dr.cmode==='none'?' on':dr.cmode?' dim':''}" data-a="cashnone"${dr.whole?' disabled':''}>❌ Грошей немає</button>
     </div>
-    ${dr.cmode==='part'?`<label class="cin">Скільки забрали, ₴ <input id="got" type="number" inputmode="decimal" min="0" step="0.01" value="${dr.got==null||dr.got===0?'':dr.got}" enterkeyhint="done"></label>
+    ${dr.cmode==='part'?`<label class="cin">Скільки забрали, ₴ <input id="got" type="number" inputmode="decimal" min="0" step="0.01" value="${dr.got==null||dr.got===0?'':dr.got}" enterkeyhint="done"><button class="gok" data-a="gotok">OK</button></label>
     <div class="cs" id="cs">${cashState()}</div>`:dr.cmode==='all'?`<div class="cs" id="cs">${cashState()}</div>`:''}
-    ${(dr.cmode==='none')||(dr.cmode==='part'&&short)?`<div class="cq">${dr.cmode==='none'?'Чому немає грошей?':'Чому не всю суму?'}</div><div class="reasons rbig">${NOCASH.map(r=>`<button data-cw="${esc(r)}" class="${dr.cwhy===r?'on':''}">${esc(r)}</button>`).join('')}</div>`:''}</div>
+    ${(dr.cmode==='none')||(dr.cmode==='part')?`<div class="cq">${dr.cmode==='none'?'Чому немає грошей?':'Чому не всю суму?'}</div><div class="reasons rbig">${NOCASH.map(r=>`<button data-cw="${esc(r)}" class="${dr.cwhy===r?'on':''}">${esc(r)}</button>`).join('')}</div>`:''}</div>
     ${pays.map(d=>d.agent?`<div class="ag">Оплата: торговий ${esc(d.agent)}${d.phone?` · <a href="tel:${esc(d.phone.replace(/[^\d+]/g,''))}">${esc(d.phone)}</a>`:''}</div>`:'').join('')}`;
   const xtra=dr.whole?'':!dr.xon?`<div class="xt"><button class="xb" data-a="xon">＋ Інша оплата (за попередні накладні)</button></div>`:
    `<div class="xt"><div class="xbox"><div class="xh">Інша оплата<button data-a="xoff">Прибрати</button></div>
@@ -477,6 +478,7 @@ $('pane').addEventListener('click',async ev=>{
   if(a==='pin'){s.pin=true;addMark(t,'Координати',`Точка на підтвердження логісту: ${s.glat}, ${s.glon} (±${s.acc||'?'} м)`,{lat:s.glat,lon:s.glon,acc:s.acc});render();draw();toast('Точку надіслано логісту');return;}
   if(a==='cashall'){dr.cmode='all';dr.got=Math.round(dueNow()*100)/100;dr.cwhy='';dr.perm='';draw();return;}
   if(a==='cashpart'){dr.cmode='part';if(dr.got!=null&&dr.got>=dueNow()-0.005)dr.got=null;if(dr.got===0)dr.got=null;draw();setTimeout(()=>{const i=$('got');if(i)i.focus();},50);return;}
+  if(a==='gotok'){const i=$('got');if(i){const v=i.value;dr.got=v===''?null:parseFloat(v.replace(',','.'));i.blur();}draw();return;}
   if(a==='cashnone'){dr.cmode='none';dr.got=0;draw();return;}
   if(a==='xon'){dr.xon=true;draw();setTimeout(()=>{const i=$('xsum');if(i)i.focus();},50);return;}
   if(a==='xoff'){dr.xon=false;dr.xsum=null;dr.xno='';draw();return;}
