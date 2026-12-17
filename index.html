@@ -106,6 +106,9 @@ input,textarea,select{font:inherit;font-size:16px}
 .pib{border:2px solid #2a7a3b;border-radius:12px;padding:8px 10px;background:#f1fbf3}
 .pib .cin{margin-top:0}.pib .pr{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#1f6b30;font-size:14px;margin-bottom:6px}
 .pib .pr button{background:none;color:var(--mut);font-size:13px;min-height:30px;padding:2px 8px;border:1px solid var(--line)}
+.pbt{display:flex;gap:8px;margin-top:8px}.pbt button{flex:1;min-height:42px;background:#fff;border:1px solid var(--line);font-weight:600}
+.pbt button.pok{background:#2a7a3b;color:#fff;border-color:#2a7a3b;font-size:16px}
+.pdone .pv{color:#1f6b30;font-size:15px}
 .xt{margin-top:10px}.xt>button.xb{width:100%;background:none;border:2px dashed #2a7a3b;color:#1f6b30;font-weight:700;font-size:15px}
 .xbox{border:2px solid #2a7a3b;border-radius:16px;padding:12px;background:#f1fbf3}
 .xbox .xh{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px}
@@ -169,7 +172,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='1.3';
+const VER='1.4';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -381,8 +384,11 @@ function payBox(d,k,v){
   if(dr.whole||!canPay(d)||v==='refuse')return '';
   const p=dr.pinv[k];
   if(p===undefined)return `<div class="pi"><button data-pa="${esc(k)}">💵 Прийняти гроші за цю накладну</button></div>`;
-  return `<div class="pi"><div class="pib"><div class="pr">💵 Оплата за накладну ${esc(d.no)}<button data-px="${esc(k)}">Не платили</button></div>
-   <label class="cin">Забрав, ₴ <input data-pi="${esc(k)}" type="number" inputmode="decimal" min="0" step="0.01" value="${p==null?'':p}"></label></div></div>`;
+  if(dr.pedit===k||!(Number(p)>0))return `<div class="pi"><div class="pib"><div class="pr">💵 Скільки забрали за накладну ${esc(d.no)}?</div>
+   <label class="cin">₴ <input data-pi="${esc(k)}" type="number" inputmode="decimal" min="0" step="0.01" value="${p==null?'':p}" enterkeyhint="done"></label>
+   <div class="pbt"><button class="pok" data-pok="${esc(k)}">OK</button><button data-px="${esc(k)}">Скасувати</button></div></div></div>`;
+  return `<div class="pi"><div class="pib pdone"><div class="pv">✓ Прийнято за накладну: <b>${uah(p)}</b></div>
+   <div class="pbt"><button data-pe="${esc(k)}">Змінити суму</button><button data-px="${esc(k)}">Скасувати</button></div></div></div>`;
 }
 function draw(){
   const t=cur,s=S(t);const W=work();
@@ -444,8 +450,13 @@ $('pane').addEventListener('click',async ev=>{
   if(a==='cashall'){dr.got=Math.round(dueNow()*100)/100;dr.cwhy='';dr.perm='';draw();return;}
   if(a==='xon'){dr.xon=true;draw();setTimeout(()=>{const i=$('xsum');if(i)i.focus();},50);return;}
   if(a==='xoff'){dr.xon=false;dr.xsum=null;dr.xno='';draw();return;}
-  if(b.dataset.pa){const d=cur.docs.find(x=>docKey(x)===b.dataset.pa);dr.pinv[b.dataset.pa]=dr.inv[b.dataset.pa]==='part'?null:(d?Number(d.sum)||null:null);draw();return;}
-  if(b.dataset.px){delete dr.pinv[b.dataset.px];draw();return;}
+  if(b.dataset.pa){const k=b.dataset.pa,d=cur.docs.find(x=>docKey(x)===k);const full=d?Number(d.sum)||null:null;
+    dr.pinv[k]=dr.inv[k]==='part'?null:full;dr.pedit=dr.pinv[k]==null?k:null;draw();
+    if(dr.pedit){setTimeout(()=>{const i=document.querySelector('[data-pi="'+CSS.escape(k)+'"]');if(i)i.focus();},50);}return;}
+  if(b.dataset.pe){dr.pedit=b.dataset.pe;draw();setTimeout(()=>{const i=document.querySelector('[data-pi="'+CSS.escape(b.dataset.pe)+'"]');if(i){i.focus();i.select();}},50);return;}
+  if(b.dataset.pok){const k=b.dataset.pok,i=document.querySelector('[data-pi="'+CSS.escape(k)+'"]');if(i){const v=i.value;dr.pinv[k]=v===''?null:parseFloat(v.replace(',','.'));}
+    if(Number(dr.pinv[k])>0){dr.pedit=null;if(document.activeElement)document.activeElement.blur();}draw();return;}
+  if(b.dataset.px){delete dr.pinv[b.dataset.px];if(dr.pedit===b.dataset.px)dr.pedit=null;draw();return;}
   if(b.dataset.cw){dr.cwhy=b.dataset.cw;draw();return;}
   if(b.dataset.perm){dr.perm=b.dataset.perm;dr.permAt=hm();draw();return;}
   if(a==='allok'){t.docs.filter(isInv).forEach(d=>{dr.inv[docKey(d)]='ok';delete dr.why[docKey(d)];});draw();return;}
@@ -491,6 +502,7 @@ document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.
   $('list').classList.toggle('hide',b.dataset.v!=='list');$('log').classList.toggle('hide',b.dataset.v!=='log');$('foot').classList.toggle('hide',b.dataset.v!=='list');});
 $('loginBtn').addEventListener('click',login);
 $('pin').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+$('pane').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.pi){e.preventDefault();const o=document.querySelector('[data-pok="'+CSS.escape(e.target.dataset.pi)+'"]');if(o)o.click();}});
 $('logout1').addEventListener('click',logout);
 $('reload1').addEventListener('click',()=>loadList($('pickDate').value||today()));
 $('pickDate').addEventListener('change',()=>loadList($('pickDate').value||today()));
