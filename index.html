@@ -93,6 +93,7 @@ input,textarea,select{font:inherit;font-size:16px}
 .dh{font-size:15px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .k{display:inline-block;min-width:22px;border:1px solid var(--blue);color:var(--blue);border-radius:6px;text-align:center;font-size:12px;padding:0 4px;font-weight:700}
 .dm{font-size:13px;color:#555;margin-top:2px}
+.dcl{font-size:15px;font-weight:700;margin-top:4px;color:var(--ink)}
 .dn{font-size:13px;margin-top:4px;background:var(--soft);border-radius:8px;padding:4px 8px}
 .ag{font-size:13px;margin-top:4px}.ag a,.perm a{color:var(--blue);font-weight:700;text-decoration:none}
 .badge{font-size:12px;font-weight:700;border-radius:8px;padding:2px 7px}.b-f{background:var(--acc);color:#fff}.b-g{background:#eee;color:#555}
@@ -175,7 +176,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='1.7';
+const VER='1.8';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -224,7 +225,8 @@ const isPay=d=>d.kind?d.kind==='pay':/оплата за попередні/i.tes
 const tName=d=>!d.kind&&/развоз товар|розвіз товар/i.test(d.type)?'Накладна':d.type;
 const isInv=d=>d.kind?d.kind==='inv':/накладна|развоз товар|розвіз товар/i.test(d.type)&&!isPay(d);
 // назва точки: «контрагент з документів / торгова точка»
-function pName(t){const cs=[];(t.docs||[]).forEach(d=>{const c=String(d.client||'').trim();if(c&&!cs.includes(c))cs.push(c);});return (cs.length?cs.join(', ')+' / ':'')+t.name;}
+function pClients(t){const cs=[];(t.docs||[]).forEach(d=>{const c=String(d.client||'').trim();if(c&&!cs.includes(c))cs.push(c);});return cs;}
+function pName(t){const cs=pClients(t);return cs.length===1?cs[0]+' / '+t.name:t.name;}
 const isOther=d=>!isPay(d)&&!isInv(d);
 const docKey=d=>d.id||d.no;
 
@@ -333,7 +335,7 @@ function renderTop(){
 }
 function renderList(){
   const nx=nextT();
-  $('list').innerHTML=reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(pName(t))}</div><div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
+  $('list').innerHTML=reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(pName(t))}</div>${pClients(t).length>1?`<div class="ad">${pClients(t).length} контрагенти — дивіться накладні</div>`:''}<div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
     +'<div class="small">Версія '+VER+' · <button class="lnk" id="refresh">Оновити рейс з 1С</button> · <button class="lnk" id="logout2">Вийти</button></div>';
 }
 function renderLog(){
@@ -383,7 +385,8 @@ function docCard(d){
   const badge=d.fact?'<span class="badge b-f">по факту</span>':/акційна|бонусна/i.test(d.type)?'<span class="badge b-g">без оплати</span>':isInv(d)?'<span class="badge b-g">відстрочка</span>':'';
   const rs=(v==='part'||v==='refuse')&&isInv(d)?REASONS[v]:null;
   return `<div class="doc${v?' v-'+v:''}"><div class="dh">${d.ml?`<span class="k">${d.ml}</span>`:''}<b>${esc(tName(d))} ${esc(d.no)}</b>${badge}</div>
-  <div class="dm">${esc(d.client)}${Number(d.kg)?' · '+kgf(d.kg):''}${Number(d.sum)?' · '+uah(d.sum):''}</div>
+  ${d.client?`<div class="dcl">${esc(d.client)} / ${esc(cur.name)}</div>`:''}
+  <div class="dm">${Number(d.kg)?kgf(d.kg):''}${Number(d.kg)&&Number(d.sum)?' · ':''}${Number(d.sum)?uah(d.sum):''}</div>
   ${d.note?`<div class="dn">${esc(d.note)}</div>`:''}
   ${d.agent?`<div class="ag">Торговий: ${esc(d.agent)}${d.phone?` · <a href="tel:${esc(d.phone.replace(/[^\d+]/g,''))}">${esc(d.phone)}</a>`:''}</div>`:''}
   <div class="ib" style="grid-template-columns:repeat(${Object.keys(opts).length},minmax(0,1fr))">${Object.keys(opts).map(o=>`<button data-d="${esc(k)}" data-v="${o}" class="${v===o?'on':''}"${dr.whole?' disabled':''}>${opts[o]}</button>`).join('')}</div>
