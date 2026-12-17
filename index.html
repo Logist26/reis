@@ -175,7 +175,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='1.5';
+const VER='1.6';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -219,9 +219,10 @@ async function apiPost(body){
 }
 
 // ===== Типи документів =====
-const isPay=d=>/оплата за попередні/i.test(d.type);
-const tName=d=>/развоз товар|розвіз товар/i.test(d.type)?'Накладна':d.type;
-const isInv=d=>/накладна|развоз товар|розвіз товар/i.test(d.type)&&!isPay(d);
+// вид документа приходить з 1С (kind: inv / pay / other); для старих рейсів — за назвою
+const isPay=d=>d.kind?d.kind==='pay':/оплата за попередні/i.test(d.type);
+const tName=d=>!d.kind&&/развоз товар|розвіз товар/i.test(d.type)?'Накладна':d.type;
+const isInv=d=>d.kind?d.kind==='inv':/накладна|развоз товар|розвіз товар/i.test(d.type)&&!isPay(d);
 const isOther=d=>!isPay(d)&&!isInv(d);
 const docKey=d=>d.id||d.no;
 
