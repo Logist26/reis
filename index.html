@@ -236,7 +236,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.1';
+const VER='3.2';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -592,6 +592,19 @@ $('pickDate').addEventListener('change',()=>loadList($('pickDate').value||today(
 
 // ===== Монітор логіста =====
 let monPos={};
+// прогноз повернення: від поточної позиції через точки, що лишились (по порядку рейсу), і на склад; дороги ≈ пряма × 1.3, 60 км/год
+const ROAD=1.3, KMH=60;
+function etaOf(r,c,pos,now){
+  if(!pos||c.key===3)return null;
+  const wh=r.wh&&r.wh.lat?[+r.wh.lat,+r.wh.lon]:null;
+  const way=[[pos.lat,pos.lon]];
+  (r.points||[]).forEach(t=>{const s=c.st[t.code]||{};if(!s.res&&t.lat&&t.lon)way.push([+t.lat,+t.lon]);});
+  if(wh)way.push(wh);
+  if(way.length<2)return null;
+  let m=0;for(let i=1;i<way.length;i++)m+=dist(way[i-1][0],way[i-1][1],way[i][0],way[i][1])||0;
+  const km=m/1000*ROAD;const t=new Date(now+km/KMH*3600000);
+  return {hm:hm(t),km:Math.round(km),wh:!!wh,late:t.getHours()>=18};
+}
 // остання відома позиція: телефон (поки відкритий додаток) або остання відмітка з GPS — що новіше
 function posOf(r,who,marks){let b=null;
   const p=((monData||{}).pos||{})[who];if(p&&p.lat){const t=new Date(p.time).getTime();if(t)b={lat:+p.lat,lon:+p.lon,t,src:'телефон',where:'позиція з телефона'};}
@@ -657,6 +670,7 @@ function renderMon(){
     T.pts+=r.points.length;T.dn+=c.done;T.plan+=c.plan;T.got+=c.got;T.short+=c.short;T.ret+=c.ret;if(c.key===3)T.wait++;else if(c.key===4)T.done++;else T.go++;
     c.pr.forEach(p=>att.push({sev:p[0],reis:r.reis,txt:p[1],ph}));
     const pos=posOf(r,who,byR[r.id]||[]);if(pos)monPos[who]=Object.assign({reis:r.reis},pos);
+    const eta=etaOf(r,c,pos,now);
     const stc=c.key===3?'<span class="mst wait">не почав</span>':c.key===4?'<span class="mst done">завершив</span>':'<span class="mst go">в дорозі</span>';
     const now2=c.here?'Зараз: <b>'+esc(c.here.n+'. '+pName(c.here))+'</b>':c.nxt?(c.key===3?'Перша точка: ':'Далі: ')+esc(c.nxt.n+'. '+pName(c.nxt)):'';
     const open=!!monOpen[r.id];
@@ -668,7 +682,7 @@ function renderMon(){
         ${c.short>0.01?`<span><b style="color:var(--bad)">${uah(c.short)}</b> не забрано</span>`:''}${c.todo>0.01?`<span><b>${uah(c.todo)}</b> ще забрати</span>`:''}
         ${c.ret>0||c.part?`<span><b style="color:#c06a00">~${uah(c.ret)}</b> повернення${c.part?' +'+c.part+' част.':''}</span>`:''}
         ${c.lastHm?`<span><b${c.ago>45&&c.left>0?' style="color:var(--bad)"':''}>${c.lastHm}</b> ост. відмітка${c.left>0?', '+c.ago+' хв тому':''}</span>`:''}
-        ${c.fc?`<span><b>~${c.fc}</b> прогноз</span>`:''}${pos?`<span><b>${hm(new Date(pos.t))}</b> позиція (${pos.src})</span>`:''}</div>
+        ${eta?`<span><b${eta.late?' style="color:var(--bad)"':''}>~${eta.hm}</b> ${eta.wh?'на складі':'остання точка'}, ~${eta.km} км</span>`:''}${pos?`<span><b>${hm(new Date(pos.t))}</b> позиція (${pos.src})</span>`:''}</div>
       ${now2?`<div class="mnow">${now2}</div>`:''}
       <div class="mbtn">${ph?`<a class="mcall" href="tel:${tel(ph)}">📞 Дзвонити</a>`:''}${pos?`<button data-map="${esc(who)}">📍 На карті</button>`:''}<button data-tog="${esc(r.id)}">${open?'Сховати точки':'Точки рейсу'}</button></div>
       </div>${open?`<div class="mpts">${c.rows}</div>`:''}</section>`});});
@@ -682,7 +696,7 @@ function renderMon(){
   const hasPos=Object.keys(monPos).length>0;
   const mapH=hasPos?`<div class="mmap"><div class="mh"><span>Де експедитори</span><span style="font-size:12px;color:var(--mut);font-weight:400">остання відома позиція</span></div><div id="map"></div></div>`:'';
   $('monBody').innerHTML=tiles+attH+mapH+(cards.length?cards.map(c=>c.h).join(''):'<div class="empty">На цю дату рейсів у таблиці немає.</div>')+
-    `<div class="mfoot">Оновлюється щохвилини. Позиція — з телефона експедитора (поки відкритий додаток) або з його останньої відмітки «Прибув»; карта з'явиться, щойно буде хоч одна позиція. Повернення орієнтовне.</div>`;
+    `<div class="mfoot">Оновлюється щохвилини. Позиція — з телефона експедитора (поки відкритий додаток) або з його останньої відмітки «Прибув»; карта з'явиться, щойно буде хоч одна позиція. Повернення товару — орієнтовне. «На складі» — прогноз: від останньої позиції через точки, що лишились, до складу, дороги ≈ пряма × 1.3, 60 км/год, без часу на вивантаження.</div>`;
   drawMap();
 }
 function loadLeaflet(){return new Promise((res,rej)=>{if(window.L)return res();
