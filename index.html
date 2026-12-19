@@ -236,7 +236,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.0';
+const VER='3.1';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -591,6 +591,13 @@ $('reload1').addEventListener('click',()=>loadList($('pickDate').value||today())
 $('pickDate').addEventListener('change',()=>loadList($('pickDate').value||today()));
 
 // ===== Монітор логіста =====
+let monPos={};
+// остання відома позиція: телефон (поки відкритий додаток) або остання відмітка з GPS — що новіше
+function posOf(r,who,marks){let b=null;
+  const p=((monData||{}).pos||{})[who];if(p&&p.lat){const t=new Date(p.time).getTime();if(t)b={lat:+p.lat,lon:+p.lon,t,src:'телефон',where:'позиція з телефона'};}
+  marks.forEach(m=>{if(!m.lat||!m.lon)return;const t=minOf(m.ts);if(!t||(b&&b.t>=t))return;const pt=(r.points||[]).find(x=>x.code===m.code);
+    b={lat:+m.lat,lon:+m.lon,t,src:'відмітка',where:(m.event==='Прибув'?'«Прибув»':'відмітка')+(pt?' на точці '+pt.n:'')};});
+  return b;}
 let role=ls.get('role',''), monData=null, monTimer=null, monOpen={}, map=null, mapLayer=null;
 const tel=p=>String(p||'').replace(/[^\d+]/g,'');
 function hmOf(ts){const m=String(ts||'').match(/(\d\d):(\d\d)/);return m?m[1]+':'+m[2]:'';}
@@ -623,10 +630,10 @@ function monCalc(r,marks,now){
           if(v==='refuse'&&isInv(d)){cls='part';ret+=Number(d.sum||0);retKg+=Number(d.kg||0);pr.push([1,'↩ '+nm+' — відмова '+d.no+' на '+uah(d.sum)+(w?' ('+w+')':'')]);}
           else if(v==='refuse'){cls='part';pr.push([2,'📦 '+nm+' — не виконано: '+tName(d)+' '+d.no]);}
           else if(v==='part'){cls='part';part++;pr.push([2,'↩ '+nm+' — частково '+d.no+(w?': '+w:'')]);}
-          const pv=(S2.pinv||{})[k];if(pv){got+=Number(pv);money+=(money?'; ':'')+'за '+d.no+': '+uah(pv);pr.push([2,'💵 '+nm+' — оплатили '+d.no+': '+uah(pv)+' (внести в 1С)']);}});
+          const pv=(S2.pinv||{})[k];if(pv){got+=Number(pv);money+=(money?'; ':'')+'за '+d.no+': '+uah(pv);}});
         if(S2.cash){got+=Number(S2.cash.got||0);money=uah(S2.cash.got)+' з '+uah(S2.cash.due)+(money?'; '+money:'');const b=Number(S2.cash.due||0)-Number(S2.cash.got||0);
           if(b>0.01){short+=b;cls=cls==='ok'?'part':cls;pr.push([1,'💰 '+nm+' — забрав '+uah(S2.cash.got)+' з '+uah(S2.cash.due)+(S2.cash.why?' ('+S2.cash.why+')':'')]);}}
-        if(S2.extra&&S2.extra.sum){got+=Number(S2.extra.sum);money+=(money?'; ':'')+'інша оплата '+uah(S2.extra.sum);pr.push([2,'💵 '+nm+' — інша оплата '+uah(S2.extra.sum)+(S2.extra.no?' ('+S2.extra.no+')':'')]);}
+        if(S2.extra&&S2.extra.sum){got+=Number(S2.extra.sum);money+=(money?'; ':'')+'інша оплата '+uah(S2.extra.sum);}
         if(S2.perm)pr.push([2,'🔓 '+nm+' — без повної оплати, дозволив '+S2.perm+(S2.permAt?' о '+S2.permAt:'')]);}
       stx+=s.rhm?' '+s.rhm:'';}
     if(s.lat&&t.lat){const dd=dist(t.lat,t.lon,s.lat,s.lon);if(dd>1000)pr.push([3,'📍 '+nm+' — «Прибув» за '+km(dd)+' від точки в 1С']);}
@@ -644,11 +651,12 @@ function renderMon(){
   const D=monData;if(!D)return;const now=Date.now();
   $('monSub').textContent=(D.logist||'')+' · оновлено '+hm();
   const byR={};(D.marks||[]).forEach(x=>{try{const m=JSON.parse(x.data);(byR[m.reisId]||(byR[m.reisId]=[])).push(m);}catch(e){}});
+  monPos={};
   const cards=[];const att=[];let T={go:0,done:0,wait:0,pts:0,dn:0,plan:0,got:0,short:0,ret:0};
   (D.reis||[]).forEach(r=>{if(!(r.points||[]).length)return;const c=monCalc(r,byR[r.id]||[],now);const who=r.sentTo||r.expeditor;const ph=(D.phones||{})[who]||'';
     T.pts+=r.points.length;T.dn+=c.done;T.plan+=c.plan;T.got+=c.got;T.short+=c.short;T.ret+=c.ret;if(c.key===3)T.wait++;else if(c.key===4)T.done++;else T.go++;
     c.pr.forEach(p=>att.push({sev:p[0],reis:r.reis,txt:p[1],ph}));
-    const pos=(D.pos||{})[who];
+    const pos=posOf(r,who,byR[r.id]||[]);if(pos)monPos[who]=Object.assign({reis:r.reis},pos);
     const stc=c.key===3?'<span class="mst wait">не почав</span>':c.key===4?'<span class="mst done">завершив</span>':'<span class="mst go">в дорозі</span>';
     const now2=c.here?'Зараз: <b>'+esc(c.here.n+'. '+pName(c.here))+'</b>':c.nxt?(c.key===3?'Перша точка: ':'Далі: ')+esc(c.nxt.n+'. '+pName(c.nxt)):'';
     const open=!!monOpen[r.id];
@@ -660,9 +668,9 @@ function renderMon(){
         ${c.short>0.01?`<span><b style="color:var(--bad)">${uah(c.short)}</b> не забрано</span>`:''}${c.todo>0.01?`<span><b>${uah(c.todo)}</b> ще забрати</span>`:''}
         ${c.ret>0||c.part?`<span><b style="color:#c06a00">~${uah(c.ret)}</b> повернення${c.part?' +'+c.part+' част.':''}</span>`:''}
         ${c.lastHm?`<span><b${c.ago>45&&c.left>0?' style="color:var(--bad)"':''}>${c.lastHm}</b> ост. відмітка${c.left>0?', '+c.ago+' хв тому':''}</span>`:''}
-        ${c.fc?`<span><b>~${c.fc}</b> прогноз</span>`:''}${pos&&pos.time?`<span><b>${esc(new Date(pos.time).toTimeString().slice(0,5))}</b> позиція з телефона</span>`:''}</div>
+        ${c.fc?`<span><b>~${c.fc}</b> прогноз</span>`:''}${pos?`<span><b>${hm(new Date(pos.t))}</b> позиція (${pos.src})</span>`:''}</div>
       ${now2?`<div class="mnow">${now2}</div>`:''}
-      <div class="mbtn">${ph?`<a class="mcall" href="tel:${tel(ph)}">📞 Дзвонити</a>`:''}${pos&&pos.lat?`<button data-map="${esc(who)}">📍 На карті</button>`:''}<button data-tog="${esc(r.id)}">${open?'Сховати точки':'Точки рейсу'}</button></div>
+      <div class="mbtn">${ph?`<a class="mcall" href="tel:${tel(ph)}">📞 Дзвонити</a>`:''}${pos?`<button data-map="${esc(who)}">📍 На карті</button>`:''}<button data-tog="${esc(r.id)}">${open?'Сховати точки':'Точки рейсу'}</button></div>
       </div>${open?`<div class="mpts">${c.rows}</div>`:''}</section>`});});
   cards.sort((a,b)=>a.k-b.k||String(a.no).localeCompare(String(b.no)));
   att.sort((a,b)=>a.sev-b.sev);const imp=att.filter(a=>a.sev<=2);
@@ -671,10 +679,10 @@ function renderMon(){
     <div class="mtile"><b>${uah(T.got)}</b><span>зібрано з ${uah(T.plan)}</span></div><div class="mtile${T.short>0.01?' bad':''}"><b>${uah(T.short)}</b><span>не забрано</span></div>
     <div class="mtile${T.ret>0?' warn':''}"><b>~${uah(T.ret)}</b><span>повернення</span></div><div class="mtile${imp.length?' bad':' ok'}"><b>${imp.length}</b><span>потребує уваги</span></div></div>`;
   const attH=imp.length?`<div class="matt"><h2>Потребує уваги</h2>${imp.map(a=>`<div class="mi p${a.sev}"><span class="tx"><b>${esc(a.reis)}</b> · ${esc(a.txt)}</span>${a.ph?`<a class="mcall" href="tel:${tel(a.ph)}">📞</a>`:''}</div>`).join('')}</div>`:'';
-  const hasPos=Object.values(D.pos||{}).some(p=>p&&p.lat);
-  const mapH=`<div class="mmap"><div class="mh"><span>Де експедитори</span><span style="font-size:12px;color:var(--mut);font-weight:400">${hasPos?'остання позиція з телефона':'позицій ще немає'}</span></div><div id="map"></div></div>`;
+  const hasPos=Object.keys(monPos).length>0;
+  const mapH=hasPos?`<div class="mmap"><div class="mh"><span>Де експедитори</span><span style="font-size:12px;color:var(--mut);font-weight:400">остання відома позиція</span></div><div id="map"></div></div>`:'';
   $('monBody').innerHTML=tiles+attH+mapH+(cards.length?cards.map(c=>c.h).join(''):'<div class="empty">На цю дату рейсів у таблиці немає.</div>')+
-    `<div class="mfoot">Оновлюється щохвилини. Позиція — з телефона експедитора, поки в нього відкритий додаток. Повернення орієнтовне.</div>`;
+    `<div class="mfoot">Оновлюється щохвилини. Позиція — з телефона експедитора (поки відкритий додаток) або з його останньої відмітки «Прибув»; карта з'явиться, щойно буде хоч одна позиція. Повернення орієнтовне.</div>`;
   drawMap();
 }
 function loadLeaflet(){return new Promise((res,rej)=>{if(window.L)return res();
@@ -686,12 +694,10 @@ async function drawMap(focus){
   if(map){map.remove();map=null;}
   map=L.map(el,{zoomControl:true}).setView([48.5,32.3],8);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
-  const D=monData||{};const pts=[];const now=Date.now();
-  Object.keys(D.pos||{}).forEach(n=>{const p=D.pos[n];if(!p||!p.lat)return;
-    const r=(D.reis||[]).find(x=>(x.sentTo||x.expeditor)===n);if(!r)return;
-    const t=String(p.time||'');const ph=(D.phones||{})[n]||'';
+  const D=monData||{};const pts=[];
+  Object.keys(monPos).forEach(n=>{const p=monPos[n];const r={reis:p.reis};const ph=(D.phones||{})[n]||'';
     const ic=L.divIcon({className:'',html:'<div style="width:18px;height:18px;border-radius:50%;background:#1f5fd1;border:3px solid #fff;box-shadow:0 0 0 2px #1f5fd1"></div>',iconSize:[18,18],iconAnchor:[9,9]});
-    const mk=L.marker([+p.lat,+p.lon],{icon:ic}).addTo(map).bindPopup(`<b>${esc(n)}</b><br>рейс ${esc(r.reis)}<br>позиція о ${esc(new Date(t).toTimeString().slice(0,5))}${ph?`<br><a href="tel:${tel(ph)}">📞 ${esc(ph)}</a>`:''}`);
+    const mk=L.marker([+p.lat,+p.lon],{icon:ic}).addTo(map).bindPopup(`<b>${esc(n)}</b><br>рейс ${esc(r.reis)}<br>${esc(p.where||'позиція')} о ${hm(new Date(p.t))}${ph?`<br><a href="tel:${tel(ph)}">📞 ${esc(ph)}</a>`:''}`);
     mk.bindTooltip(esc(n.split(' ')[0])+' · '+esc(r.reis),{permanent:true,direction:'top',offset:[0,-10]});
     pts.push([+p.lat,+p.lon]);if(focus===n){map.setView([+p.lat,+p.lon],13);mk.openPopup();}});
   if(!focus&&pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:12});
