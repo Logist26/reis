@@ -30,6 +30,13 @@ input,textarea,select{font:inherit;font-size:16px}
 .top{background:#111;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
 .top .row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .top h1{font-size:32px}
+.myreis{display:none;background:#ffd166;color:#111;font-weight:800;font-size:15px;border-radius:12px;min-height:40px;padding:6px 14px;margin:0 0 10px}
+.myreis.on{display:inline-flex;align-items:center}
+.donebar{margin:12px 16px 0;background:#e3f4e5;border-radius:14px;padding:12px 14px;font-size:15px}
+.donebar b{display:block;font-size:17px;margin-bottom:4px}
+.donebar button{margin-top:8px;width:100%;background:var(--ok);color:#fff;font-weight:800;min-height:46px;border-radius:12px;font-size:16px}
+.rs{font-size:13px;font-weight:700;border-radius:9px;padding:2px 8px;white-space:nowrap}
+.rs.go{background:#e3efff;color:#1857b8}.rs.done{background:#e3f4e5;color:#2e7d32}.rs.new{background:#eee;color:#666}
 .sub{color:#c9c2bd;font-size:14px}
 .net{background:#2a2a2a;color:#fff;border-radius:20px;min-height:34px;padding:6px 12px;font-size:13px;white-space:nowrap;display:flex;align-items:center;gap:6px}
 .net i{width:9px;height:9px;border-radius:5px;background:#3ad16b;display:inline-block}
@@ -200,6 +207,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 <!-- Рейс -->
 <section id="main" class="hide">
   <header class="top">
+    <button class="myreis" id="myReis">← Мої рейси</button>
     <div class="row">
       <div><h1 id="title"></h1><div class="sub" id="sub"></div></div>
       <button class="net" id="net"><i></i><span>Зв'язок є</span></button>
@@ -236,7 +244,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.2';
+const VER='3.3';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -301,24 +309,47 @@ async function login(){
   }catch(e){$('loginErr').textContent='Немає зв\'язку. Спробуйте, коли буде інтернет.';}
   finally{$('loginBtn').disabled=false;}
 }
-async function loadList(date){
+async function loadList(date,wantList){
   try{const r=await apiGet({action:'my',pin,date});
     if(!r.ok){if(/PIN/.test(r.error||'')){logout();return;}toast(r.error||'Помилка');return;}
-    gotList(r);
+    gotList(r,wantList);
   }catch(e){
     const c=ls.get('reis',null);
     if(c){openReis(c,ls.get('marks_'+c.id,[]));toast('Немає зв\'язку — показано збережений рейс');}
     else{show('pick');$('pickList').innerHTML='<div class="empty">Немає зв\'язку. Рейс завантажиться, коли з\'явиться інтернет.</div>';}
   }
 }
-function gotList(r){
-  const list=r.reis||[];
-  if(list.length===1){openReis(list[0],r.marks||[]);return;}
-  show('pick');$('pickTitle').textContent=exp;$('pickSub').textContent='Рейси на '+r.date.split('-').reverse().join('.');
-  $('pickDate').value=r.date;
-  $('pickList').innerHTML=list.length?list.map((x,i)=>`<button class="tt" data-i="${i}"><span class="num">${i+1}</span><span><div class="nm">Рейс ${esc(x.reis)}</div><div class="ad">${esc(x.car)} · ${x.points.length} точок</div></span><span class="chip s-new">${uah(x.points.reduce((a,t)=>a+Number(t.due||0),0))}</span></button>`).join('')
+// ===== Кілька рейсів за день =====
+let dayList=ls.get('dayList',[]), dayMarks=[], dayDate=ls.get('dayDate','');
+const marksOf=(id,marks)=>(marks||[]).filter(m=>{try{return JSON.parse(m.data).reisId===id;}catch(e){return false;}});
+function reisProgress(x){
+  // скільки точок рейсу вже з результатом: з телефона (якщо рейс тут відкривали), інакше з відміток у таблиці
+  const loc=ls.get('st_'+x.id,null);let done=0;
+  if(loc&&Object.keys(loc).length){x.points.forEach(t=>{if((loc[t.code]||{}).res)done++;});}
+  else{const codes={};marksOf(x.id,dayMarks).forEach(m=>{try{const d=JSON.parse(m.data);if(d.state&&d.state.res)codes[d.code]=1;}catch(e){}});
+    x.points.forEach(t=>{if(codes[t.code])done++;});}
+  return {done,n:x.points.length};
+}
+function showPick(){
+  const list=dayList;
+  show('pick');$('pickTitle').textContent=exp;$('pickSub').textContent='Рейси на '+String(dayDate||today()).split('-').reverse().join('.');
+  $('pickDate').value=dayDate||today();
+  $('pickList').innerHTML=list.length?list.map((x,i)=>{const p=reisProgress(x);
+      const stt=p.done===0?'<span class="rs new">не почато</span>':p.done>=p.n?'<span class="rs done">завершено ✓</span>':`<span class="rs go">${p.done} з ${p.n} точок</span>`;
+      return `<button class="tt" data-i="${i}"><span class="num">${i+1}</span><span><div class="nm">Рейс ${esc(x.reis)}</div><div class="ad">${esc(x.car||'')} · ${x.points.length} точок · до збору ${uah(x.points.reduce((a,t)=>a+Number(t.due||0),0))}</div></span>${stt}</button>`;}).join('')
     :'<div class="empty">На цю дату рейсів для вас немає. Якщо логіст щойно відправив рейс — натисніть «Оновити».</div>';
-  $('pickList').onclick=ev=>{const b=ev.target.closest('[data-i]');if(b)openReis(list[+b.dataset.i],r.marks||[]);};
+  $('pickList').onclick=ev=>{const b=ev.target.closest('[data-i]');if(b){const x=list[+b.dataset.i];openReis(x,marksOf(x.id,dayMarks));}};
+}
+function gotList(r,wantList){
+  const list=r.reis||[];
+  dayList=list;dayMarks=r.marks||[];dayDate=r.date;ls.set('dayList',list);ls.set('dayDate',r.date);
+  // уже працює в рейсі цього дня — лишаємо його (оновлюємо дані з 1С), список не нав'язуємо
+  if(!wantList&&reis&&!$('main').classList.contains('hide')){
+    const cur=list.find(x=>x.id===reis.id);
+    if(cur){reis=cur;ls.set('reis',cur);render();return;}
+  }
+  if(list.length===1&&!wantList){openReis(list[0],marksOf(list[0].id,dayMarks));return;}
+  showPick();
 }
 function logout(){pin='';exp='';role='';ls.set('pin','');ls.set('exp','');ls.set('role','');reis=null;show('login');}
 
@@ -328,7 +359,7 @@ function openReis(r,serverMarks){
   st=ls.get('st_'+r.id,{});log=ls.get('log_'+r.id,[]);
   // якщо в телефоні нічого немає (новий телефон / очистили) — відновлюємо з відміток у таблиці
   if(!Object.keys(st).length&&serverMarks&&serverMarks.length){
-    serverMarks.forEach(m=>{try{const d=JSON.parse(m.data);applyMark(d);}catch(e){}});
+    serverMarks.forEach(m=>{try{const d=JSON.parse(m.data);if(!d.reisId||d.reisId===r.id)applyMark(d);}catch(e){}});
   }
   ls.set('marks_'+r.id,serverMarks||[]);
   saveSt();show('main');render();
@@ -380,6 +411,8 @@ function chip(t){const s=S(t);
 function renderTop(){
   if(!reis)return;
   $('title').textContent='Рейс '+reis.reis;
+  const many=dayList.length>1&&dayList.some(x=>x.id===reis.id);
+  $('myReis').classList.toggle('on',many);$('myReis').textContent='← Мої рейси ('+dayList.length+')';
   $('sub').textContent=reis.date.split('-').reverse().join('.')+' · '+(reis.car||'')+' · '+exp;
   const P=reis.points,n=P.length,c={ok:0,part:0,bad:0,skip:0};let kg=0,got=0;
   P.forEach(t=>{const s=S(t);if(s.cash&&s.cash.got)got+=Number(s.cash.got);if(s.extra&&s.extra.sum)got+=Number(s.extra.sum);if(s.pinv)Object.values(s.pinv).forEach(v=>got+=Number(v)||0);if(!s.res)return;
@@ -394,9 +427,16 @@ function renderTop(){
   $('queue').classList.toggle('hide',!queue.length);
   $('queue').textContent=`Не відправлено відміток: ${queue.length}. Відправляться самі, коли з'явиться інтернет.`;
 }
+function doneBar(){
+  if(nextT()||dayList.length<2)return '';
+  const other=dayList.find(x=>x.id!==reis.id&&(()=>{const p=reisProgress(x);return p.done<p.n;})());
+  if(!other)return '<div class="donebar"><b>Рейс '+esc(reis.reis)+' завершено ✓</b>Усі рейси на сьогодні відпрацьовані.</div>';
+  return '<div class="donebar"><b>Рейс '+esc(reis.reis)+' завершено ✓</b>Наступний: рейс '+esc(other.reis)+' · '+other.points.length+' точок'
+    +'<button data-a="nextreis" data-id="'+esc(other.id)+'">Відкрити рейс '+esc(other.reis)+'</button></div>';
+}
 function renderList(){
   const nx=nextT();
-  $('list').innerHTML=reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(pName(t))}</div>${pClients(t).length>1?`<div class="ad">${pClients(t).length} контрагенти — дивіться накладні</div>`:''}<div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
+  $('list').innerHTML=doneBar()+reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(pName(t))}</div>${pClients(t).length>1?`<div class="ad">${pClients(t).length} контрагенти — дивіться накладні</div>`:''}<div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
     +'<div class="small">Версія '+VER+' · <button class="lnk" id="refresh">Оновити рейс з 1С</button> · <button class="lnk" id="logout2">Вийти</button></div>';
 }
 function renderLog(){
@@ -576,6 +616,8 @@ $('pane').addEventListener('change',ev=>{if(ev.target.id==='got'){dr.note=$('not
 $('sheet').addEventListener('click',ev=>{if(ev.target.id==='sheet')closeT();});
 $('list').addEventListener('click',ev=>{
   if(ev.target.id==='refresh'){loadList(reis?reis.date:today());return;}
+  const nr=ev.target.closest('[data-a=nextreis]');
+  if(nr){const x=dayList.find(y=>y.id===nr.dataset.id);if(x){openReis(x,marksOf(x.id,dayMarks));window.scrollTo(0,0);}return;}
   if(ev.target.id==='logout2'){if(queue.length){toast('Спершу дочекайтесь відправки відміток');return;}logout();return;}
   const b=ev.target.closest('.tt');if(b)openT(b.dataset.c);});
 $('next').addEventListener('click',()=>{const nx=nextT();if(nx)openT(nx.code);else toast('Усі точки пройдено');});
@@ -587,8 +629,9 @@ $('loginBtn').addEventListener('click',login);
 $('pin').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
 $('pane').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='got'){e.preventDefault();e.target.blur();return;}if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.pi){e.preventDefault();const o=document.querySelector('[data-pok="'+CSS.escape(e.target.dataset.pi)+'"]');if(o)o.click();}});
 $('logout1').addEventListener('click',logout);
-$('reload1').addEventListener('click',()=>loadList($('pickDate').value||today()));
-$('pickDate').addEventListener('change',()=>loadList($('pickDate').value||today()));
+$('reload1').addEventListener('click',()=>loadList($('pickDate').value||today(),true));
+$('myReis').addEventListener('click',()=>{if(dayList.length)showPick();loadList(reis?reis.date:today(),true);});
+$('pickDate').addEventListener('change',()=>loadList($('pickDate').value||today(),true));
 
 // ===== Монітор логіста =====
 let monPos={};
