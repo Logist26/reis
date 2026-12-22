@@ -155,6 +155,10 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 .mi{display:flex;gap:8px;align-items:flex-start;border-radius:10px;padding:7px 8px;margin-top:6px;font-size:14px}
 .mi.p1{background:#fdecea}.mi.p2{background:#fff3e0}.mi.p3{background:#eef3fb}
 .mi .tx{flex:1}.mi .tx b{white-space:nowrap}
+.mi .mw{display:block;font-size:13px;color:#555;margin-bottom:2px}
+.mi .mag{display:block;font-size:13px;color:#555;margin-top:3px}
+.mbtns{display:flex;flex-direction:column;gap:5px}
+.mcall.ta{background:#2e9d4f;font-size:12px;min-height:30px;padding:4px 8px}
 .mcall{background:var(--blue);color:#fff;min-height:36px;padding:6px 10px;border-radius:10px;font-weight:700;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
 .mmap{margin:0 12px 12px;border-radius:14px;overflow:hidden;background:#fff}
 .mmap .mh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-weight:700}
@@ -244,7 +248,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.3';
+const VER='3.4';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -674,21 +678,22 @@ function monCalc(r,marks,now){
     if(m.event==='Прибув'){s.arr=m.hm||hmOf(m.ts);s.lat=m.lat;s.lon=m.lon;s.acc=m.acc;}
     else if(m.event==='Координати'){s.pin=true;}
     else if(m.state&&m.state.res){Object.assign(s,{res:m.state.res,state:m.state,rhm:m.hm||hmOf(m.ts),note:m.state.note||''});}});
+  const agOf=docs=>{const a=(docs||[]).find(d=>d.agent);return a?{n:a.agent,ph:a.phone||''}:null;};
   const pts=r.points||[];let done=0,plan=0,got=0,short=0,todo=0,ret=0,retKg=0,part=0;const pr=[];let here=null,nxt=null;const segs=[];const rows=[];
   pts.forEach(t=>{plan+=Number(t.due||0);const s=st[t.code]||{};const nm=t.n+'. '+pName(t);let cls='',stx='очікує',money='';
     if(!s.res){todo+=Number(t.due||0);if(s.arr){cls='here';stx='на точці з '+s.arr;if(!here)here=t;}else if(!nxt)nxt=t;}
     else{done++;const S2=s.state||{};
       if(s.res==='closed'||s.res==='skip'){cls=s.res==='skip'?'skip':'bad';stx=RES[s.res];
         t.docs.filter(isInv).forEach(d=>{ret+=Number(d.sum||0);retKg+=Number(d.kg||0);});short+=Number(t.due||0);
-        pr.push([1,'⛔ '+nm+' — '+RES[s.res].toLowerCase()+((S2.why||{})['*']?' ('+S2.why['*']+')':'')+(t.due>0?', гроші '+uah(t.due)+' не забрано':'')]);}
+        pr.push([1,'⛔ '+nm+' — '+RES[s.res].toLowerCase()+((S2.why||{})['*']?' ('+S2.why['*']+')':'')+(t.due>0?', гроші '+uah(t.due)+' не забрано':''),agOf(t.docs.filter(isInv))]);}
       else{cls='ok';stx=RES[s.res];
         t.docs.forEach(d=>{const k=docKey(d),v=(S2.inv||{})[k],w=(S2.why||{})[k];
-          if(v==='refuse'&&isInv(d)){cls='part';ret+=Number(d.sum||0);retKg+=Number(d.kg||0);pr.push([1,'↩ '+nm+' — відмова '+d.no+' на '+uah(d.sum)+(w?' ('+w+')':'')]);}
+          if(v==='refuse'&&isInv(d)){cls='part';ret+=Number(d.sum||0);retKg+=Number(d.kg||0);pr.push([1,'↩ '+nm+' — відмова '+d.no+' на '+uah(d.sum)+(w?' ('+w+')':''),agOf([d])]);}
           else if(v==='refuse'){cls='part';pr.push([2,'📦 '+nm+' — не виконано: '+tName(d)+' '+d.no]);}
-          else if(v==='part'){cls='part';part++;pr.push([2,'↩ '+nm+' — частково '+d.no+(w?': '+w:'')]);}
+          else if(v==='part'){cls='part';part++;pr.push([2,'↩ '+nm+' — частково '+d.no+(w?': '+w:''),agOf([d])]);}
           const pv=(S2.pinv||{})[k];if(pv){got+=Number(pv);money+=(money?'; ':'')+'за '+d.no+': '+uah(pv);}});
         if(S2.cash){got+=Number(S2.cash.got||0);money=uah(S2.cash.got)+' з '+uah(S2.cash.due)+(money?'; '+money:'');const b=Number(S2.cash.due||0)-Number(S2.cash.got||0);
-          if(b>0.01){short+=b;cls=cls==='ok'?'part':cls;pr.push([1,'💰 '+nm+' — забрав '+uah(S2.cash.got)+' з '+uah(S2.cash.due)+(S2.cash.why?' ('+S2.cash.why+')':'')]);}}
+          if(b>0.01){short+=b;cls=cls==='ok'?'part':cls;pr.push([1,'💰 '+nm+' — забрав '+uah(S2.cash.got)+' з '+uah(S2.cash.due)+(S2.cash.why?' ('+S2.cash.why+')':''),agOf(t.docs.filter(d=>Number(d.collect||0)>0).concat(t.docs))]);}}
         if(S2.extra&&S2.extra.sum){got+=Number(S2.extra.sum);money+=(money?'; ':'')+'інша оплата '+uah(S2.extra.sum);}
         if(S2.perm)pr.push([2,'🔓 '+nm+' — без повної оплати, дозволив '+S2.perm+(S2.permAt?' о '+S2.permAt:'')]);}
       stx+=s.rhm?' '+s.rhm:'';}
@@ -711,7 +716,7 @@ function renderMon(){
   const cards=[];const att=[];let T={go:0,done:0,wait:0,pts:0,dn:0,plan:0,got:0,short:0,ret:0};
   (D.reis||[]).forEach(r=>{if(!(r.points||[]).length)return;const c=monCalc(r,byR[r.id]||[],now);const who=r.sentTo||r.expeditor;const ph=(D.phones||{})[who]||'';
     T.pts+=r.points.length;T.dn+=c.done;T.plan+=c.plan;T.got+=c.got;T.short+=c.short;T.ret+=c.ret;if(c.key===3)T.wait++;else if(c.key===4)T.done++;else T.go++;
-    c.pr.forEach(p=>att.push({sev:p[0],reis:r.reis,txt:p[1],ph}));
+    c.pr.forEach(p=>att.push({sev:p[0],reis:r.reis,txt:p[1],ph,who,car:r.car||'',ag:p[2]||null}));
     const pos=posOf(r,who,byR[r.id]||[]);if(pos)monPos[who]=Object.assign({reis:r.reis},pos);
     const eta=etaOf(r,c,pos,now);
     const stc=c.key===3?'<span class="mst wait">не почав</span>':c.key===4?'<span class="mst done">завершив</span>':'<span class="mst go">в дорозі</span>';
@@ -735,7 +740,7 @@ function renderMon(){
     <div class="mtile"><b>${T.wait}</b><span>не почали</span></div><div class="mtile"><b>${T.dn} з ${T.pts}</b><span>точок пройдено</span></div>
     <div class="mtile"><b>${uah(T.got)}</b><span>зібрано з ${uah(T.plan)}</span></div><div class="mtile${T.short>0.01?' bad':''}"><b>${uah(T.short)}</b><span>не забрано</span></div>
     <div class="mtile${T.ret>0?' warn':''}"><b>~${uah(T.ret)}</b><span>повернення</span></div><div class="mtile${imp.length?' bad':' ok'}"><b>${imp.length}</b><span>потребує уваги</span></div></div>`;
-  const attH=imp.length?`<div class="matt"><h2>Потребує уваги</h2>${imp.map(a=>`<div class="mi p${a.sev}"><span class="tx"><b>${esc(a.reis)}</b> · ${esc(a.txt)}</span>${a.ph?`<a class="mcall" href="tel:${tel(a.ph)}">📞</a>`:''}</div>`).join('')}</div>`:'';
+  const attH=imp.length?`<div class="matt"><h2>Потребує уваги</h2>${imp.map(a=>`<div class="mi p${a.sev}"><span class="tx"><span class="mw"><b>${esc(a.reis)}</b> · ${esc(a.who||'')}${a.car?' · '+esc(a.car):''}</span>${esc(a.txt)}${a.ag?`<span class="mag">Торговий: <b>${esc(a.ag.n)}</b></span>`:''}</span><span class="mbtns">${a.ph?`<a class="mcall" href="tel:${tel(a.ph)}" title="Подзвонити експедитору">📞</a>`:''}${a.ag&&a.ag.ph?`<a class="mcall ta" href="tel:${tel(a.ag.ph)}" title="Подзвонити торговому">📞 ТА</a>`:''}</span></div>`).join('')}</div>`:'';
   const hasPos=Object.keys(monPos).length>0;
   const mapH=hasPos?`<div class="mmap"><div class="mh"><span>Де експедитори</span><span style="font-size:12px;color:var(--mut);font-weight:400">остання відома позиція</span></div><div id="map"></div></div>`:'';
   $('monBody').innerHTML=tiles+attH+mapH+(cards.length?cards.map(c=>c.h).join(''):'<div class="empty">На цю дату рейсів у таблиці немає.</div>')+
