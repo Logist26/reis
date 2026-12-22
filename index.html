@@ -155,6 +155,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 .mi{display:flex;gap:8px;align-items:flex-start;border-radius:10px;padding:7px 8px;margin-top:6px;font-size:14px}
 .mi.p1{background:#fdecea}.mi.p2{background:#fff3e0}.mi.p3{background:#eef3fb}
 .mi .tx{flex:1}.mi .tx b{white-space:nowrap}
+.mnth{display:inline-block;background:#ffd166;color:#111;font-weight:800;font-size:12px;border-radius:8px;padding:1px 7px;white-space:nowrap}
 .mi .mw{display:block;font-size:13px;color:#555;margin-bottom:2px}
 .mi .mag{display:block;font-size:13px;color:#555;margin-top:3px}
 .mbtns{display:flex;flex-direction:column;gap:5px}
@@ -248,7 +249,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.4';
+const VER='3.5';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -713,10 +714,15 @@ function renderMon(){
   $('monSub').textContent=(D.logist||'')+' · оновлено '+hm();
   const byR={};(D.marks||[]).forEach(x=>{try{const m=JSON.parse(x.data);(byR[m.reisId]||(byR[m.reisId]=[])).push(m);}catch(e){}});
   monPos={};
+  // кілька рейсів одного експедитора за день: «1-й рейс з 2», «2-й рейс з 2» (за номером рейсу)
+  const nth={};{const g={};(D.reis||[]).filter(r=>(r.points||[]).length).forEach(r=>{const w=r.sentTo||r.expeditor||'';(g[w]||(g[w]=[])).push(r);});
+    Object.values(g).forEach(L=>{if(L.length<2)return;L.sort((a,b)=>String(a.reis).localeCompare(String(b.reis),'uk',{numeric:true}));
+      L.forEach((r,i)=>{nth[r.id]={i:i+1,n:L.length,other:L.filter(x=>x!==r).map(x=>x.reis).join(', ')};});});}
   const cards=[];const att=[];let T={go:0,done:0,wait:0,pts:0,dn:0,plan:0,got:0,short:0,ret:0};
   (D.reis||[]).forEach(r=>{if(!(r.points||[]).length)return;const c=monCalc(r,byR[r.id]||[],now);const who=r.sentTo||r.expeditor;const ph=(D.phones||{})[who]||'';
     T.pts+=r.points.length;T.dn+=c.done;T.plan+=c.plan;T.got+=c.got;T.short+=c.short;T.ret+=c.ret;if(c.key===3)T.wait++;else if(c.key===4)T.done++;else T.go++;
-    c.pr.forEach(p=>att.push({sev:p[0],reis:r.reis,txt:p[1],ph,who,car:r.car||'',ag:p[2]||null}));
+    const N=nth[r.id];
+    c.pr.forEach(p=>att.push({sev:p[0],reis:r.reis,txt:p[1],ph,who,car:r.car||'',ag:p[2]||null,nth:N?N.i+'-й рейс з '+N.n:''}));
     const pos=posOf(r,who,byR[r.id]||[]);if(pos)monPos[who]=Object.assign({reis:r.reis},pos);
     const eta=etaOf(r,c,pos,now);
     const stc=c.key===3?'<span class="mst wait">не почав</span>':c.key===4?'<span class="mst done">завершив</span>':'<span class="mst go">в дорозі</span>';
@@ -724,7 +730,7 @@ function renderMon(){
     const open=!!monOpen[r.id];
     cards.push({k:c.key,no:r.reis,h:`<section class="mcard k${c.key}"><div class="mch">
       <div class="mrow"><span class="mno">${esc(r.reis)}</span>${stc}</div>
-      <div class="mwho">${esc(who)}</div><div class="mcar">${esc(r.car||'')}${r.driver&&r.driver!==who?' · водій '+esc(r.driver):''}</div>
+      <div class="mwho">${esc(who)}${N?` <span class="mnth" title="Інші рейси цього експедитора: ${esc(N.other)}">${N.i}-й рейс з ${N.n}</span>`:''}</div><div class="mcar">${esc(r.car||'')}${r.driver&&r.driver!==who?' · водій '+esc(r.driver):''}</div>
       <div class="mbar">${c.segs}</div>
       <div class="mnum"><span><b>${c.done} з ${r.points.length}</b> точок</span><span><b>${uah(c.got)}</b> з ${uah(c.plan)}</span>
         ${c.short>0.01?`<span><b style="color:var(--bad)">${uah(c.short)}</b> не забрано</span>`:''}${c.todo>0.01?`<span><b>${uah(c.todo)}</b> ще забрати</span>`:''}
@@ -740,7 +746,7 @@ function renderMon(){
     <div class="mtile"><b>${T.wait}</b><span>не почали</span></div><div class="mtile"><b>${T.dn} з ${T.pts}</b><span>точок пройдено</span></div>
     <div class="mtile"><b>${uah(T.got)}</b><span>зібрано з ${uah(T.plan)}</span></div><div class="mtile${T.short>0.01?' bad':''}"><b>${uah(T.short)}</b><span>не забрано</span></div>
     <div class="mtile${T.ret>0?' warn':''}"><b>~${uah(T.ret)}</b><span>повернення</span></div><div class="mtile${imp.length?' bad':' ok'}"><b>${imp.length}</b><span>потребує уваги</span></div></div>`;
-  const attH=imp.length?`<div class="matt"><h2>Потребує уваги</h2>${imp.map(a=>`<div class="mi p${a.sev}"><span class="tx"><span class="mw"><b>${esc(a.reis)}</b> · ${esc(a.who||'')}${a.car?' · '+esc(a.car):''}</span>${esc(a.txt)}${a.ag?`<span class="mag">Торговий: <b>${esc(a.ag.n)}</b></span>`:''}</span><span class="mbtns">${a.ph?`<a class="mcall" href="tel:${tel(a.ph)}" title="Подзвонити експедитору">📞</a>`:''}${a.ag&&a.ag.ph?`<a class="mcall ta" href="tel:${tel(a.ag.ph)}" title="Подзвонити торговому">📞 ТА</a>`:''}</span></div>`).join('')}</div>`:'';
+  const attH=imp.length?`<div class="matt"><h2>Потребує уваги</h2>${imp.map(a=>`<div class="mi p${a.sev}"><span class="tx"><span class="mw"><b>${esc(a.reis)}</b> · ${esc(a.who||'')}${a.car?' · '+esc(a.car):''}${a.nth?` · <span class="mnth">${esc(a.nth)}</span>`:''}</span>${esc(a.txt)}${a.ag?`<span class="mag">Торговий: <b>${esc(a.ag.n)}</b></span>`:''}</span><span class="mbtns">${a.ph?`<a class="mcall" href="tel:${tel(a.ph)}" title="Подзвонити експедитору">📞</a>`:''}${a.ag&&a.ag.ph?`<a class="mcall ta" href="tel:${tel(a.ag.ph)}" title="Подзвонити торговому">📞 ТА</a>`:''}</span></div>`).join('')}</div>`:'';
   const hasPos=Object.keys(monPos).length>0;
   const mapH=hasPos?`<div class="mmap"><div class="mh"><span>Де експедитори</span><span style="font-size:12px;color:var(--mut);font-weight:400">остання відома позиція</span></div><div id="map"></div></div>`:'';
   $('monBody').innerHTML=tiles+attH+mapH+(cards.length?cards.map(c=>c.h).join(''):'<div class="empty">На цю дату рейсів у таблиці немає.</div>')+
