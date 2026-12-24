@@ -89,6 +89,16 @@ input,textarea,select{font:inherit;font-size:16px}
 .cd{font-size:13px;color:var(--mut);margin:6px 0 10px}.cd b{color:var(--ink)}
 .cok{width:100%;background:var(--ok);color:#fff;font-weight:700;font-size:17px}
 .cbt{display:grid;gap:8px;margin-top:12px}
+.boxq{margin-top:12px;background:#fff;border:2px solid #f0c36d;border-radius:14px;padding:10px 12px}
+.boxq .bh{font-weight:800;font-size:16px}.boxq .bs{font-size:13px;color:#666;margin:2px 0 8px}
+.boxq .bb{display:grid;gap:8px}
+.boxq .bb button{min-height:54px;font-size:16px;font-weight:700;border-radius:12px;border:2px solid #ddd;background:#fafafa;text-align:left;padding:8px 12px}
+.boxq .bb button.on{background:#14632f;color:#fff;border-color:#14632f}
+.boxq .bp{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:15px;flex-wrap:wrap}
+.boxq .bp .bl{flex-basis:100%;font-size:14px;color:#555}
+.boxq .bp button{width:46px;height:42px;font-size:22px;font-weight:800;border-radius:10px;border:2px solid #ddd;background:#fff}
+.boxq .bp b{min-width:56px;text-align:center;font-size:18px}
+.boxq .bp.on{background:#fff6dc;border-radius:10px;padding:4px 6px}
 .cbt button{min-height:56px;font-size:17px;font-weight:700;border-radius:14px;border:2px solid transparent;text-align:left;padding:10px 14px}
 .cbt .m-all{background:#e3f4e7;color:#14632f;border-color:#9fd3aa}.cbt .m-all.on{background:var(--ok);color:#fff;border-color:var(--ok)}
 .cbt .m-part{background:#fff1dc;color:#8a4a00;border-color:#f3c98a}.cbt .m-part.on{background:#e98a00;color:#fff;border-color:#e98a00}
@@ -249,7 +259,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.5';
+const VER='3.6';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -456,7 +466,7 @@ function openT(code){
   cur=reis.points.find(t=>t.code===code);const s=S(cur);
   dr={whole:(s.res==='closed'||s.res==='skip')?s.res:'',inv:Object.assign({},s.inv||{}),why:Object.assign({},s.why||{}),note:s.note||'',
       got:s.cash?s.cash.got:null,cwhy:s.cash?s.cash.why||'':'',perm:s.perm||'',permAt:s.permAt||'',
-      pinv:Object.assign({},s.pinv||{}),
+      pinv:Object.assign({},s.pinv||{}),box:Object.assign({},s.box||{}),
       cmode:!s.cash||s.cash.got==null?'':Number(s.cash.got)===0?'none':Number(s.cash.got)>=Number(s.cash.due)-0.005?'all':'part',
       xon:!!(s.extra&&s.extra.sum),xsum:s.extra?s.extra.sum:null,xno:s.extra?s.extra.no||'':''};
   draw();$('sheet').classList.remove('hide');$('pane').scrollTop=0;
@@ -465,16 +475,21 @@ function openT(code){
 function closeT(){$('sheet').classList.add('hide');try{if(history.state&&history.state.pt)history.back();}catch(e){}}
 window.addEventListener('popstate',()=>{if(!$('sheet').classList.contains('hide'))$('sheet').classList.add('hide');});
 const work=()=>cur.docs.filter(d=>!isPay(d));
-function dueNow(){return cur.docs.reduce((a,d)=>a+(isPay(d)?Number(d.collect||0):(d.fact&&dr.inv[docKey(d)]!=='refuse'?Number(d.collect||0):0)),0);}
+// ящики в накладній «по факту» (boxQ шт на boxSum ₴): якщо повернули — за них грошей не беремо
+const boxDocs=()=>cur.docs.filter(d=>d.fact&&!isPay(d)&&Number(d.boxQ)>0&&dr.inv[docKey(d)]!=='refuse');
+const boxPrice=d=>Number(d.boxSum||0)/Number(d.boxQ||1);
+const factDue=d=>{const n=Number(dr.box[docKey(d)]||0);return Math.max(0,Math.round((Number(d.collect||0)-(Number(d.boxQ)>0?Math.min(n,Number(d.boxQ))*boxPrice(d):0))*100)/100);};
+function dueNow(){return Math.round(cur.docs.reduce((a,d)=>a+(isPay(d)?Number(d.collect||0):(d.fact&&dr.inv[docKey(d)]!=='refuse'?factDue(d):0)),0)*100)/100;}
+const boxOk=()=>boxDocs().every(d=>dr.box[docKey(d)]!=null);
 const hasDue=()=>Number(cur.due)>0;
-function cashOk(){if(!hasDue())return true;if(dr.got==null||isNaN(dr.got))return false;return dr.got>=dueNow()-0.005||!!dr.cwhy;}
+function cashOk(){if(!hasDue())return true;if(!boxOk())return false;if(dr.got==null||isNaN(dr.got))return false;return dr.got>=dueNow()-0.005||!!dr.cwhy;}
 function needPerm(){if(!hasDue()||dr.whole)return false;if(dr.got==null||isNaN(dr.got)||dr.got>=dueNow()-0.005)return false;
   return cur.docs.filter(isInv).some(d=>dr.inv[docKey(d)]==='ok'||dr.inv[docKey(d)]==='part');}
 const canPay=d=>isInv(d)&&!d.fact&&!/акційна|бонусна/i.test(d.type);
 function pinvOk(){return Object.keys(dr.pinv).every(k=>Number(dr.pinv[k])>0);}
 function xOk(){return pinvOk()&&(!dr.xon||Number(dr.xsum)>0);}
 function ready(){if(dr.whole)return true;if(!xOk())return false;return cashOk()&&work().every(d=>dr.inv[docKey(d)])&&(!needPerm()||!!dr.perm);}
-function saveTxt(){return ready()?'Зберегти і далі':!dr.whole&&!xOk()?'Вкажіть суму оплати':!dr.whole&&!cashOk()?'Відмітьте кошти':needPerm()&&!dr.perm&&work().every(d=>dr.inv[docKey(d)])?'Потрібен дозвіл логіста':'Відмітьте всі документи';}
+function saveTxt(){return ready()?'Зберегти і далі':!dr.whole&&!xOk()?'Вкажіть суму оплати':!dr.whole&&!boxOk()?'Відмітьте, чи повернули ящики':!dr.whole&&!cashOk()?'Відмітьте кошти':needPerm()&&!dr.perm&&work().every(d=>dr.inv[docKey(d)])?'Потрібен дозвіл логіста':'Відмітьте всі документи';}
 function cashState(){if(dr.got==null||isNaN(dr.got))return 'Ще не відмічено';const r=dueNow()-dr.got;
   return r>0.005?`Забрав <b>${uah(dr.got)}</b> · не доотримано <b class="red">${uah(r)}</b>`:r<-0.005?`Забрав <b>${uah(dr.got)}</b> · більше на ${uah(-r)} — перевірте`:`Забрав усю суму <b>${uah(dr.got)}</b>`;}
 function gpsBlock(t,s){
@@ -517,8 +532,13 @@ function draw(){
   const pays=t.docs.filter(isPay);
   const dn=dueNow(),short=dr.got!=null&&!isNaN(dr.got)&&dr.got<dn-0.005;
   const cash=!hasDue()?'':`<div class="lbl">1. Гроші — оберіть один варіант</div><div class="cash"><div class="ct">Забрати</div><div class="cv">${uah(dn)}</div>
-    <div class="cd">${t.docs.filter(d=>d.fact&&!isPay(d)).map(d=>dr.inv[docKey(d)]==='refuse'?`<s>${esc(d.no)} по факту — ${uah(d.collect)}</s> відмова, не збирати`:`${esc(d.no)} по факту — <b>${uah(d.collect)}</b>`).join('<br>')}
+    <div class="cd">${t.docs.filter(d=>d.fact&&!isPay(d)).map(d=>dr.inv[docKey(d)]==='refuse'?`<s>${esc(d.no)} по факту — ${uah(d.collect)}</s> відмова, не збирати`:`${esc(d.no)} по факту — <b>${uah(factDue(d))}</b>${Number(d.boxQ)>0&&dr.box[docKey(d)]>0?` <small>(без ${dr.box[docKey(d)]} ящ.)</small>`:''}`).join('<br>')}
     ${pays.map(d=>`<br><b>Оплата за попередні накладні — ${uah(d.collect)}</b>${d.note?' ('+esc(d.note)+')':''}`).join('')}</div>
+    ${boxDocs().map(d=>{const k=docKey(d),q=Number(d.boxQ),n=dr.box[k],full=Number(d.collect||0),no=Math.round((full-Number(d.boxSum||0))*100)/100;
+      return `<div class="boxq"><div class="bh">📦 Ящики за ${esc(d.no)}: ${q} шт на ${uah(d.boxSum)}</div><div class="bs">Повернули ящики — гроші за них не беремо</div>
+      <div class="bb"><button data-bx="${esc(k)}" data-n="0" class="${n===0?'on':''}"${dr.whole?' disabled':''}>Ящики НЕ повернули · взяти ${uah(full)}</button>
+      <button data-bx="${esc(k)}" data-n="${q}" class="${n===q?'on':''}"${dr.whole?' disabled':''}>Ящики повернули (${q} шт) · взяти ${uah(no)}</button></div>
+      <div class="bp${n>0&&n<q?' on':''}"><span class="bl">Повернули частину ящиків:</span><button data-bm="${esc(k)}" data-dl="-1"${dr.whole?' disabled':''}>−</button><b>${n==null?'—':n+' шт'}</b><button data-bm="${esc(k)}" data-dl="1"${dr.whole?' disabled':''}>+</button>${n>0&&n<q?` → ${uah(factDue(d))}`:''}</div></div>`;}).join('')}
     <div class="cbt">
       <button class="m-all${dr.cmode==='all'?' on':dr.cmode?' dim':''}" data-a="cashall"${dr.whole?' disabled':''}>✅ Забрав усю суму · ${uah(dn)}</button>
       <button class="m-part${dr.cmode==='part'?' on':dr.cmode?' dim':''}" data-a="cashpart"${dr.whole?' disabled':''}>✏️ Забрав частину</button>
@@ -585,6 +605,9 @@ $('pane').addEventListener('click',async ev=>{
   if(b.dataset.pok){const k=b.dataset.pok,i=document.querySelector('[data-pi="'+CSS.escape(k)+'"]');if(i){const v=i.value;dr.pinv[k]=v===''?null:parseFloat(v.replace(',','.'));}
     if(Number(dr.pinv[k])>0){dr.pedit=null;if(document.activeElement)document.activeElement.blur();}draw();return;}
   if(b.dataset.px){delete dr.pinv[b.dataset.px];if(dr.pedit===b.dataset.px)dr.pedit=null;draw();return;}
+  if(b.dataset.bx||b.dataset.bm){const k=b.dataset.bx||b.dataset.bm,d=cur.docs.find(x=>docKey(x)===k);if(!d)return;const q=Number(d.boxQ);
+    if(b.dataset.bx)dr.box[k]=+b.dataset.n;else{const c=dr.box[k]==null?0:dr.box[k];dr.box[k]=Math.max(0,Math.min(q,c+Number(b.dataset.dl)));}
+    if(dr.cmode==='all')dr.got=dueNow();draw();return;}
   if(b.dataset.cw){dr.cwhy=b.dataset.cw;draw();return;}
   if(b.dataset.perm){dr.perm=b.dataset.perm;dr.permAt=hm();draw();return;}
   if(a==='allok'){t.docs.filter(isInv).forEach(d=>{dr.inv[docKey(d)]='ok';delete dr.why[docKey(d)];});draw();return;}
@@ -599,6 +622,7 @@ $('pane').addEventListener('click',async ev=>{
     const state={res,inv:dr.whole?{}:dr.inv,why:dr.why,note:dr.note.trim(),
       cash:hasDue()&&!dr.whole?{got:dr.got,due:Math.round(dueNow()*100)/100,why:dr.got<dueNow()-0.005?dr.cwhy:''}:null,perm:np?dr.perm:'',permAt:np?dr.permAt:'',
       pinv:dr.whole?{}:Object.fromEntries(Object.keys(dr.pinv).filter(k=>dr.inv[k]!=='refuse'&&Number(dr.pinv[k])>0).map(k=>[k,Math.round(Number(dr.pinv[k])*100)/100])),
+      box:dr.whole?{}:Object.fromEntries(boxDocs().map(d=>[docKey(d),Number(dr.box[docKey(d)]||0)])),
       extra:!dr.whole&&dr.xon&&Number(dr.xsum)>0?{sum:Math.round(Number(dr.xsum)*100)/100,no:dr.xno.trim(),txt:dr.xno.trim()}:null};
     if(!s.arr&&res!=='skip')s.arr=hm();
     Object.assign(s,state);
@@ -606,8 +630,10 @@ $('pane').addEventListener('click',async ev=>{
     const cl=state.cash?`. Кошти: забрав ${uah(state.cash.got)} з ${uah(state.cash.due)}${state.cash.why?' ('+state.cash.why+')':''}`:'';
     const xl=Object.keys(state.pinv).map(k=>{const d=cur.docs.find(x=>docKey(x)===k);return `. Оплата за накладну ${d?d.no:k}: ${uah(state.pinv[k])}`;}).join('')
       +(state.extra?`. Інша оплата: ${uah(state.extra.sum)}${state.extra.no?' ('+state.extra.no+')':''}`:'');
+    const bd=dr.whole?[]:boxDocs();const bq=bd.reduce((a,d)=>a+Number(d.boxQ),0),bn=bd.reduce((a,d)=>a+Math.min(Number(d.boxQ),Number(dr.box[docKey(d)]||0)),0);
+    const bl=bq?`. Ящики: повернули ${bn} з ${bq} шт`:'';
     const pl=np?`. Вивантажено без повної оплати з дозволу логіста ${dr.perm} (о ${dr.permAt})`:'';
-    addMark(t,RES[res],det.replace(/^: /,'')+cl+xl+pl+(state.note?'. Примітка: '+state.note:''),{state,got:state.cash?state.cash.got:'',due:state.cash?state.cash.due:''});
+    addMark(t,RES[res],det.replace(/^: /,'')+cl+bl+xl+pl+(state.note?'. Примітка: '+state.note:''),{state,got:state.cash?state.cash.got:'',due:state.cash?state.cash.due:''});
     closeT();render();const nx=nextT();toast(nx?`Далі: ${nx.n}. ${pName(nx)}`:'Усі точки пройдено');}
 });
 $('pane').addEventListener('input',ev=>{
@@ -695,6 +721,8 @@ function monCalc(r,marks,now){
           const pv=(S2.pinv||{})[k];if(pv){got+=Number(pv);money+=(money?'; ':'')+'за '+d.no+': '+uah(pv);}});
         if(S2.cash){got+=Number(S2.cash.got||0);money=uah(S2.cash.got)+' з '+uah(S2.cash.due)+(money?'; '+money:'');const b=Number(S2.cash.due||0)-Number(S2.cash.got||0);
           if(b>0.01){short+=b;cls=cls==='ok'?'part':cls;pr.push([1,'💰 '+nm+' — забрав '+uah(S2.cash.got)+' з '+uah(S2.cash.due)+(S2.cash.why?' ('+S2.cash.why+')':''),agOf(t.docs.filter(d=>Number(d.collect||0)>0).concat(t.docs))]);}}
+        if(S2.box){const bq=t.docs.reduce((a,d)=>a+(S2.box[docKey(d)]!=null?Number(d.boxQ||0):0),0),bn=Object.values(S2.box).reduce((a,v)=>a+Number(v||0),0);
+          if(bq)money+=(money?'; ':'')+'ящики повернули '+bn+' з '+bq;}
         if(S2.extra&&S2.extra.sum){got+=Number(S2.extra.sum);money+=(money?'; ':'')+'інша оплата '+uah(S2.extra.sum);}
         if(S2.perm)pr.push([2,'🔓 '+nm+' — без повної оплати, дозволив '+S2.perm+(S2.permAt?' о '+S2.permAt:'')]);}
       stx+=s.rhm?' '+s.rhm:'';}
