@@ -157,6 +157,7 @@ input,textarea,select{font:inherit;font-size:16px}
 .skl .sd{font-size:14px;color:#666;padding:4px 0 0 18px;line-height:1.5}
 .skl .snote{font-size:14px;color:#7a5600;background:#fff6dc;border-radius:12px;padding:10px 12px;margin-top:14px}
 .skl .empty{font-size:15px;color:#888;padding:6px 0}
+.tara .tdone{font-size:14px;background:#fff6dc;color:#7a5600;border-radius:10px;padding:8px 10px;margin-top:8px;line-height:1.4}
 .tara .tsum{margin-top:8px;font-size:14px;color:#14632f;font-weight:700}
 .res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .res button{background:var(--soft);color:var(--ink);font-weight:600;border:2px solid transparent}
@@ -294,7 +295,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.12';
+const VER='3.13';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -575,13 +576,23 @@ function taraDocBox(){const L=oboDocs();if(!L.length)return '';
 function taraCard(){
   const cat=(reis&&reis.tara)||[];if(!cat.length)return '';
   const n=Object.values(dr.tara).reduce((a,v)=>a+(Number(v)||0),0);
-  if(!dr.topen)return `<div class="tara"><button class="topen" data-a="topen"${dr.whole?' disabled':''}>＋ Забрав тару з точки${n?` (${n} шт)`:''}</button></div>`;
+  // що з тари вже враховано вище (ящики накладних, тара заявок) — щоб не внести вдруге
+  const bx={};boxDocs().forEach(d=>{if(dr.box[docKey(d)]!=null)bx[docKey(d)]=dr.box[docKey(d)];});
+  const done=taraOfPoint(cur,{box:bx,rq:dr.rq},cat),extra=taraOfPoint(cur,{tara:dr.tara},cat);
+  const doneSrc=[];boxDocs().forEach(d=>{const v=Number(bx[docKey(d)]||0);if(v>0)doneSrc.push(`${v} шт за ${esc(d.no)}`);});
+  cur.docs.filter(isRet).forEach(d=>{const r=dr.rq[docKey(d)];if(!r)return;const q=d.items.filter(it=>it.t).reduce((a,it)=>a+Number(r[it.k]||0),0);if(q>0)doneSrc.push(`${fq(q)} шт за заявкою ${esc(d.no)}`);});
+  const names=[...new Set(Object.keys(done).concat(Object.keys(extra)))];
+  const total=names.length?`<div class="tsum">Разом тари з цієї точки: ${names.map(nm=>{const a=done[nm]||0,b=extra[nm]||0;return `${esc(nm)} — <b>${fq(a+b)} шт</b>${a&&b?` (${a} вище + ${b} понад)`:''}`;}).join('; ')}</div>`:'';
+  const label='Інша тара з точки (понад накладні та заявки)';
+  if(!dr.topen)return `<div class="tara"><button class="topen" data-a="topen"${dr.whole?' disabled':''}>＋ ${label}${n?` (${n} шт)`:''}</button>${total}</div>`;
   const g={};cat.forEach(x=>{(g[x.g]||(g[x.g]=[])).push(x);});
-  return `<div class="tara"><button class="topen" data-a="topen">▲ Тара з точки${n?` — ${n} шт`:''}</button>
+  return `<div class="tara"><button class="topen" data-a="topen">▲ ${label}${n?` — ${n} шт`:''}</button>
+  ${doneSrc.length?`<div class="tdone">Вже враховано вище: ${Object.keys(done).map(nm=>esc(nm)+' — '+done[nm]+' шт').join('; ')} (${doneSrc.join(', ')}). <b>Тут вносьте тільки те, що понад.</b></div>`:''}
   ${Object.keys(g).map(gn=>`<div class="tg">${esc(gn)}</div>`+g[gn].map(x=>{const v=Number(dr.tara[x.k]||0);
     return `<div class="rr"><div class="rn">${esc(x.n)}</div><button data-tk="${esc(x.k)}" data-dl="-1">−</button><b>${v}</b><button data-tk="${esc(x.k)}" data-dl="1">+</button></div>`;}).join('')).join('')}
   ${n?taraDocBox():''}
-  ${n?`<div class="tsum">Забрав тари з точки: ${n} шт${taraDocEff()?' · за накладною '+esc((cur.docs.find(x=>docKey(x)===taraDocEff())||{}).no||''):' · без накладної'}</div>`:''}</div>`;
+  ${n?`<div class="tsum" style="color:#555">Понад накладні: ${n} шт${taraDocEff()?' · за накладною '+esc((cur.docs.find(x=>docKey(x)===taraDocEff())||{}).no||''):' · без накладної'}</div>`:''}
+  ${total}</div>`;
 }
 // тара в машину з точки (для відмітки і монітора): {назва: кількість}
 function taraOfPoint(t,S2,cat){const o={};const add=(n,q)=>{q=Number(q)||0;if(q>0)o[n]=fq((o[n]||0)+q);};
