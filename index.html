@@ -294,7 +294,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.10';
+const VER='3.11';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -533,7 +533,7 @@ function openT(code){
   dr={whole:(s.res==='closed'||s.res==='skip')?s.res:'',inv:Object.assign({},s.inv||{}),why:Object.assign({},s.why||{}),note:s.note||'',
       got:s.cash?s.cash.got:null,cwhy:s.cash?s.cash.why||'':'',perm:s.perm||'',permAt:s.permAt||'',
       pinv:Object.assign({},s.pinv||{}),box:Object.assign({},s.box||{}),
-      rq:JSON.parse(JSON.stringify(s.rq||{})),tara:Object.assign({},s.tara||{}),topen:!!(s.tara&&Object.keys(s.tara).length),
+      rq:JSON.parse(JSON.stringify(s.rq||{})),tara:Object.assign({},s.tara||{}),taraDoc:s.taraDoc!=null&&s.tara&&Object.keys(s.tara).length?s.taraDoc:null,topen:!!(s.tara&&Object.keys(s.tara).length),
       cmode:!s.cash||s.cash.got==null?'':Number(s.cash.got)===0?'none':Number(s.cash.got)>=Number(s.cash.due)-0.005?'all':'part',
       xon:!!(s.extra&&s.extra.sum),xsum:s.extra?s.extra.sum:null,xno:s.extra?s.extra.no||'':''};
   draw();$('sheet').classList.remove('hide');$('pane').scrollTop=0;
@@ -566,6 +566,12 @@ function retCard(d){
   ${v?`<div class="dm" style="margin-top:6px"><b>${RRES[v]}</b></div>`:''}
   ${rs?`<div class="reasons">${rs.map(x=>`<button data-wd="${esc(k)}" data-w="${esc(x)}" class="${dr.why[k]===x?'on':''}">${esc(x)}</button>`).join('')}</div>`:''}</div>`;
 }
+// накладні підрозділу «Оболонь» на точці (не відмова) — до них можна прийняти тару з точки
+const oboDocs=()=>cur.docs.filter(d=>d.obo&&isInv(d)&&dr.inv[docKey(d)]!=='refuse');
+// поки експедитор сам не вибрав — тара з точки одразу йде до першої накладної «Оболонь» цієї точки
+const taraDocEff=()=>{const L=oboDocs();if(dr.taraDoc==null)return L.length?docKey(L[0]):'';return L.some(d=>docKey(d)===dr.taraDoc)?dr.taraDoc:'';};
+function taraDocBox(){const L=oboDocs();if(!L.length)return '';
+  return `<div class="tg">Тару приймаю за накладною</div><div class="reasons">${L.map(d=>`<button data-td="${esc(docKey(d))}" class="${taraDocEff()===docKey(d)?'on':''}">${esc(d.no)}</button>`).join('')}<button data-td="" class="${!taraDocEff()?'on':''}">Без накладної</button></div>`;}
 function taraCard(){
   const cat=(reis&&reis.tara)||[];if(!cat.length)return '';
   const n=Object.values(dr.tara).reduce((a,v)=>a+(Number(v)||0),0);
@@ -574,7 +580,8 @@ function taraCard(){
   return `<div class="tara"><button class="topen" data-a="topen">▲ Тара з точки${n?` — ${n} шт`:''}</button>
   ${Object.keys(g).map(gn=>`<div class="tg">${esc(gn)}</div>`+g[gn].map(x=>{const v=Number(dr.tara[x.k]||0);
     return `<div class="rr"><div class="rn">${esc(x.n)}</div><button data-tk="${esc(x.k)}" data-dl="-1">−</button><b>${v}</b><button data-tk="${esc(x.k)}" data-dl="1">+</button></div>`;}).join('')).join('')}
-  ${n?`<div class="tsum">Забрав тари з точки: ${n} шт</div>`:''}</div>`;
+  ${n?taraDocBox():''}
+  ${n?`<div class="tsum">Забрав тари з точки: ${n} шт${taraDocEff()?' · за накладною '+esc((cur.docs.find(x=>docKey(x)===taraDocEff())||{}).no||''):' · без накладної'}</div>`:''}</div>`;
 }
 // тара в машину з точки (для відмітки і монітора): {назва: кількість}
 function taraOfPoint(t,S2,cat){const o={};const add=(n,q)=>{q=Number(q)||0;if(q>0)o[n]=fq((o[n]||0)+q);};
@@ -736,6 +743,7 @@ $('pane').addEventListener('click',async ev=>{
     dr.rq[k]={};d.items.forEach(it=>dr.rq[k][it.k]=b.dataset.rall?Number(it.q):0);syncRet(d);draw();return;}
   if(b.dataset.tk){const k=b.dataset.tk;dr.tara[k]=Math.max(0,Number(dr.tara[k]||0)+Number(b.dataset.dl));if(!dr.tara[k])delete dr.tara[k];draw();return;}
   if(a==='topen'){dr.topen=!dr.topen;draw();return;}
+  if(b.dataset.td!=null&&b.hasAttribute('data-td')){dr.taraDoc=b.dataset.td;draw();return;}
   if(b.dataset.bx||b.dataset.bm){const k=b.dataset.bx||b.dataset.bm,d=cur.docs.find(x=>docKey(x)===k);if(!d)return;const q=Number(d.boxQ);
     if(b.dataset.bx)dr.box[k]=+b.dataset.n;else{const c=dr.box[k]==null?0:dr.box[k];dr.box[k]=Math.max(0,Math.min(q,c+Number(b.dataset.dl)));}
     if(dr.cmode==='all')dr.got=dueNow();draw();return;}
@@ -756,6 +764,7 @@ $('pane').addEventListener('click',async ev=>{
       box:dr.whole?{}:Object.fromEntries(boxDocs().map(d=>[docKey(d),Number(dr.box[docKey(d)]||0)])),
       rq:dr.whole?{}:Object.fromEntries(work().filter(isRet).filter(d=>dr.rq[docKey(d)]).map(d=>[docKey(d),dr.rq[docKey(d)]])),
       tara:dr.whole?{}:Object.fromEntries(Object.keys(dr.tara).filter(k=>Number(dr.tara[k])>0).map(k=>[k,Number(dr.tara[k])])),
+      taraDoc:dr.whole?'':taraDocEff(),
       extra:!dr.whole&&dr.xon&&Number(dr.xsum)>0?{sum:Math.round(Number(dr.xsum)*100)/100,no:dr.xno.trim(),txt:dr.xno.trim()}:null};
     if(!s.arr&&res!=='skip')s.arr=hm();
     Object.assign(s,state);s.rhm=hm();
@@ -764,9 +773,10 @@ $('pane').addEventListener('click',async ev=>{
     const xl=Object.keys(state.pinv).map(k=>{const d=cur.docs.find(x=>docKey(x)===k);return `. Оплата за накладну ${d?d.no:k}: ${uah(state.pinv[k])}`;}).join('')
       +(state.extra?`. Інша оплата: ${uah(state.extra.sum)}${state.extra.no?' ('+state.extra.no+')':''}`:'');
     const bd=dr.whole?[]:boxDocs();const bq=bd.reduce((a,d)=>a+Number(d.boxQ),0),bn=bd.reduce((a,d)=>a+Math.min(Number(d.boxQ),Number(dr.box[docKey(d)]||0)),0);
-    const bl=(bq?`. Ящики: повернули ${bn} з ${bq} шт`:'')
+    const bl=bd.map(d=>`. Ящики за ${d.no}: повернули ${Math.min(Number(d.boxQ),Number(dr.box[docKey(d)]||0))} з ${Number(d.boxQ)} шт`).join('')
       +work().filter(isRet).filter(d=>state.rq[docKey(d)]).map(d=>{const r=state.rq[docKey(d)];return `. Заявка ${d.no}: [${d.items.map(it=>`${it.n} ${fq(r[it.k]||0)} з ${fq(it.q)}`).join('; ')}]`;}).join('')
-      +(()=>{const o=taraOfPoint(t,state,reis.tara);const ks=Object.keys(o);return ks.length?`. Тара в машину: [${ks.map(n=>n+'='+o[n]).join('; ')}]`:'';})();
+      +(()=>{const o=taraOfPoint(t,state,reis.tara);const ks=Object.keys(o);return ks.length?`. Тара в машину: [${ks.map(n=>n+'='+o[n]).join('; ')}]`:'';})()
+      +(state.taraDoc&&Object.keys(state.tara).length?`. Тара з точки за накладною ${(t.docs.find(x=>docKey(x)===state.taraDoc)||{}).no||''}`:'');
     const pl=np?`. Вивантажено без повної оплати з дозволу логіста ${dr.perm} (о ${dr.permAt})`:'';
     addMark(t,RES[res],det.replace(/^: /,'')+cl+bl+xl+pl+(state.note?'. Примітка: '+state.note:''),{state,got:state.cash?state.cash.got:'',due:state.cash?state.cash.due:''});
     closeT();render();const nx=nextT();toast(nx?`Далі: ${nx.n}. ${pName(nx)}`:'Усі точки пройдено');}
