@@ -182,6 +182,13 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw}
 .small{font-size:12px;color:var(--mut);padding:8px 16px}
 .lnk{background:none;color:var(--mut);text-decoration:underline;min-height:36px}
+.botbar{display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:12px 16px 4px}
+.botbar button{min-height:54px;font-size:17px;font-weight:700;border-radius:14px}
+.botbar .upd{background:#e8f1fd;color:#0d3f7a;border:2px solid #7fb0ea}
+.botbar .out{background:#f1f1f1;color:#555;border:2px solid #ddd}
+.pickbar{display:flex;gap:10px;align-items:center;padding:10px 16px;flex-wrap:wrap}
+.pickbar input{font-size:17px;min-height:48px;padding:4px 10px;border-radius:12px;border:2px solid #ddd}
+.pickbar button{flex:1;min-height:50px;font-size:17px;font-weight:700;border-radius:14px;background:#e8f1fd;color:#0d3f7a;border:2px solid #7fb0ea}
 /* монітор логіста */
 #mon{background:var(--bg)}
 .mtiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
@@ -244,7 +251,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
   <header class="top"><div class="row"><div><h1 id="pickTitle">Рейси</h1><div class="sub" id="pickSub"></div></div>
   <button class="net" id="logout1">Вийти</button></div></header>
   <div class="reslist" id="pickList"></div>
-  <div class="small">Дата: <input type="date" id="pickDate"> <button class="lnk" id="reload1">Оновити</button></div>
+  <div class="pickbar"><input type="date" id="pickDate" aria-label="Дата рейсів"><button id="reload1">🔄 Оновити</button></div>
 </section>
 
 <!-- Рейс -->
@@ -287,7 +294,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.9';
+const VER='3.10';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -484,7 +491,8 @@ function renderList(){
   const nx=nextT();
   $('list').innerHTML=doneBar()+reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(pName(t))}</div>${pClients(t).length>1?`<div class="ad">${pClients(t).length} контрагенти — дивіться накладні</div>`:''}<div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
     +`<button class="sklbtn${nx?'':' done'}" data-a="sklad">📦 ${nx?'Що в машині на повернення':'Рейс завершено — що здати на склад'}</button>`
-    +'<div class="small">Версія '+VER+' · <button class="lnk" id="refresh">Оновити рейс з 1С</button> · <button class="lnk" id="logout2">Вийти</button></div>';
+    +'<div class="botbar"><button class="upd" id="refresh">🔄 Оновити рейс з 1С</button><button class="out" id="logout2">Вийти</button></div>'
+    +'<div class="small">Версія '+VER+'</div>';
 }
 function renderLog(){
   $('log').innerHTML=log.length?log.map(e=>`<div class="ev"><div class="t">${esc(e.time)} · точка ${e.n} · ${esc(e.name)}</div><b>${esc(e.txt)}</b>${e.sent?'':'<div class="q">чекає відправки</div>'}</div>`).join('')
