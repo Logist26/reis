@@ -148,6 +148,15 @@ input,textarea,select{font:inherit;font-size:16px}
 .tara .tg{font-size:13px;color:#666;margin-top:10px;font-weight:700}
 .tara .rr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
 .tara .rr .rn{flex:1;font-size:15px}
+.sklbtn{width:100%;min-height:50px;margin:10px 0 4px;font-size:16px;font-weight:700;border-radius:14px;background:#eef6ff;border:2px solid #9cc3f0;color:#0d3f7a}
+.sklbtn.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.skl h3{font-size:16px;margin:16px 0 4px;color:#444}
+.skl .si{border-top:1px solid var(--line);padding:10px 0}
+.skl .sr{display:flex;gap:8px;align-items:center;background:none;border:0;width:100%;text-align:left;padding:0;font-size:16px;color:var(--ink)}
+.skl .sr .n{flex:1}.skl .sr .q{font-weight:800;font-size:18px}
+.skl .sd{font-size:14px;color:#666;padding:4px 0 0 18px;line-height:1.5}
+.skl .snote{font-size:14px;color:#7a5600;background:#fff6dc;border-radius:12px;padding:10px 12px;margin-top:14px}
+.skl .empty{font-size:15px;color:#888;padding:6px 0}
 .tara .tsum{margin-top:8px;font-size:14px;color:#14632f;font-weight:700}
 .res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .res button{background:var(--soft);color:var(--ink);font-weight:600;border:2px solid transparent}
@@ -278,7 +287,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.8';
+const VER='3.9';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -474,6 +483,7 @@ function doneBar(){
 function renderList(){
   const nx=nextT();
   $('list').innerHTML=doneBar()+reis.points.map(t=>`<button class="tt${nx&&nx.code===t.code?' next':''}" data-c="${esc(t.code)}"><span class="num">${t.n}</span><span><div class="nm">${esc(pName(t))}</div>${pClients(t).length>1?`<div class="ad">${pClients(t).length} контрагенти — дивіться накладні</div>`:''}<div class="ad">${esc(t.addr)}</div></span>${chip(t)}</button>`).join('')
+    +`<button class="sklbtn${nx?'':' done'}" data-a="sklad">📦 ${nx?'Що в машині на повернення':'Рейс завершено — що здати на склад'}</button>`
     +'<div class="small">Версія '+VER+' · <button class="lnk" id="refresh">Оновити рейс з 1С</button> · <button class="lnk" id="logout2">Вийти</button></div>';
 }
 function renderLog(){
@@ -482,6 +492,32 @@ function renderLog(){
 }
 function render(){renderTop();renderList();renderLog();}
 
+// ===== Що здати на склад: тара і товар за заявками на повернення =====
+let sklOpen={};
+function skladData(){
+  const tara={},tov={};
+  reis.points.forEach(t=>{const s2=S(t);if(!s2.res)return;
+    const o=taraOfPoint(t,s2,reis.tara);Object.keys(o).forEach(n=>{(tara[n]||(tara[n]={q:0,from:[]})).q=fq(tara[n].q+o[n]);tara[n].from.push(t.n+'. '+pName(t)+' — '+o[n]);});
+    t.docs.filter(isRet).forEach(d=>{const r=s2.rq&&s2.rq[docKey(d)];if(!r)return;
+      d.items.filter(it=>!it.t).forEach(it=>{const g=Number(r[it.k]||0);if(g<=0)return;const key=it.n+'|'+(it.u||'шт');
+        (tov[key]||(tov[key]={n:it.n,u:it.u||'шт',q:0,from:[]})).q=fq(tov[key].q+g);tov[key].from.push(t.n+'. '+pName(t)+' — '+fq(g)+' (заявка '+d.no+')');});});});
+  return {tara,tov};
+}
+function openSklad(){cur=null;drawSklad();$('sheet').classList.remove('hide');$('pane').scrollTop=0;
+  try{if(!(history.state&&history.state.pt))history.pushState({pt:1},'');}catch(e){}}
+function drawSklad(){
+  const D=skladData(),nx=nextT();
+  const blk=(obj,pre,unit)=>{const ks=Object.keys(obj).sort();return ks.length?ks.map((k,i)=>{const x=obj[k],id=pre+i;
+    return `<div class="si"><button class="sr" data-sk="${id}"><span>${sklOpen[id]?'▾':'▸'}</span><span class="n">${esc(x.n||k)}</span><span class="q">${x.q} ${esc(unit?x.u:'шт')}</span></button>${sklOpen[id]?`<div class="sd">${x.from.map(esc).join('<br>')}</div>`:''}</div>`;}).join('')
+    :'<div class="empty">Нічого</div>';};
+  $('pane').innerHTML=`<div class="ptop"><button data-a="x">← До рейсу</button></div>
+  <div class="skl"><h2>📦 ${nx?'Що в машині на повернення':'Що здати на склад'}</h2>
+  <div class="ad">Рейс ${esc(reis.reis)} · ${esc(exp)}${nx?' · рейс ще не завершено':''}</div>
+  <h3>Тара</h3>${blk(D.tara,'t',false)}
+  <h3>Товар за заявками на повернення</h3>${blk(D.tov,'v',true)}
+  <div class="snote">Тут лише тара і товар за заявками на повернення. Товар з накладних, від яких відмовились повністю чи частково, звіряють на складі за самими накладними.</div></div>
+  <button class="back2" data-a="x">← Назад до рейсу</button>`;
+}
 // ===== Картка точки =====
 let cur=null,dr={};
 function openT(code){
@@ -535,7 +571,8 @@ function taraCard(){
 // тара в машину з точки (для відмітки і монітора): {назва: кількість}
 function taraOfPoint(t,S2,cat){const o={};const add=(n,q)=>{q=Number(q)||0;if(q>0)o[n]=fq((o[n]||0)+q);};
   (t.docs||[]).forEach(d=>{if(isRet(d)&&S2.rq&&S2.rq[docKey(d)]){const r=S2.rq[docKey(d)];d.items.forEach(it=>{if(it.t)add(it.n,r[it.k]);});}});
-  if(S2.box)Object.values(S2.box).forEach(v=>add(BOXNAME,v));
+  if(S2.box)Object.keys(S2.box).forEach(k=>{let n=Number(S2.box[k])||0;const d=(t.docs||[]).find(x=>docKey(x)===k);
+    if(d&&Array.isArray(d.boxN)&&d.boxN.length){d.boxN.forEach(b=>{const q=Math.min(n,Number(b.q)||0);add(b.n,q);n-=q;});if(n>0)add(d.boxN[0].n,n);}else add(BOXNAME,n);});
   if(S2.tara){const m={};(cat||[]).forEach(x=>m[x.k]=x.n);Object.keys(S2.tara).forEach(k=>add(m[k]||k,S2.tara[k]));}
   return o;}
 // ящики в накладній «по факту» (boxQ шт на boxSum ₴): якщо повернули — за них грошей не беремо
@@ -658,6 +695,7 @@ function draw(){
 
 $('pane').addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b||b.disabled)return;const t=cur,a=b.dataset.a;
+  if(!cur){if(b.dataset.sk){sklOpen[b.dataset.sk]=!sklOpen[b.dataset.sk];drawSklad();}else if(a==='x')closeT();return;}
   const s=st[t.code]||(st[t.code]={});
   if($('note'))dr.note=$('note').value;
   if($('xno'))dr.xno=$('xno').value;
@@ -735,6 +773,7 @@ $('pane').addEventListener('input',ev=>{
 $('pane').addEventListener('change',ev=>{if(ev.target.id==='got'){dr.note=$('note').value;draw();}});
 $('sheet').addEventListener('click',ev=>{if(ev.target.id==='sheet')closeT();});
 $('list').addEventListener('click',ev=>{
+  if(ev.target.closest('[data-a=sklad]')){openSklad();return;}
   if(ev.target.id==='refresh'){loadList(reis?reis.date:today());return;}
   const nr=ev.target.closest('[data-a=nextreis]');
   if(nr){const x=dayList.find(y=>y.id===nr.dataset.id);if(x){openReis(x,marksOf(x.id,dayMarks));window.scrollTo(0,0);}return;}
