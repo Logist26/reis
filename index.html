@@ -294,7 +294,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.11';
+const VER='3.12';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -591,7 +591,15 @@ function taraOfPoint(t,S2,cat){const o={};const add=(n,q)=>{q=Number(q)||0;if(q>
   if(S2.tara){const m={};(cat||[]).forEach(x=>m[x.k]=x.n);Object.keys(S2.tara).forEach(k=>add(m[k]||k,S2.tara[k]));}
   return o;}
 // ящики в накладній «по факту» (boxQ шт на boxSum ₴): якщо повернули — за них грошей не беремо
-const boxDocs=()=>cur.docs.filter(d=>d.fact&&!isPay(d)&&Number(d.boxQ)>0&&dr.inv[docKey(d)]!=='refuse');
+// усі накладні з ящиками (і «по факту», і з відстрочкою); «по факту» — ще й впливає на гроші
+const boxDocs=()=>cur.docs.filter(d=>!isPay(d)&&Number(d.boxQ)>0&&dr.inv[docKey(d)]!=='refuse');
+const boxDocsFact=()=>boxDocs().filter(d=>d.fact);
+function boxCard(d){const k=docKey(d),q=Number(d.boxQ),n=dr.box[k],fact=!!d.fact,full=Number(d.collect||0),no=Math.round((full-Number(d.boxSum||0))*100)/100;
+  const dis=dr.whole?' disabled':'';
+  return `<div class="boxq"><div class="bh">📦 Ящики за ${esc(d.no)}: ${q} шт на ${uah(d.boxSum)}</div><div class="bs">${fact?'Повернули ящики — гроші за них не беремо':'Відстрочка: відмітьте, чи повернули ящики — у 1С зменшать суму накладної'}</div>
+      <div class="bb"><button data-bx="${esc(k)}" data-n="0" class="${n===0?'on':''}"${dis}>Ящики НЕ повернули${fact?' · взяти '+uah(full):''}</button>
+      <button data-bx="${esc(k)}" data-n="${q}" class="${n===q?'on':''}"${dis}>Ящики повернули (${q} шт)${fact?' · взяти '+uah(no):''}</button></div>
+      <div class="bp${n>0&&n<q?' on':''}"><span class="bl">Повернули частину ящиків:</span><button data-bm="${esc(k)}" data-dl="-1"${dis}>−</button><b>${n==null?'—':n+' шт'}</b><button data-bm="${esc(k)}" data-dl="1"${dis}>+</button>${fact&&n>0&&n<q?` → ${uah(factDue(d))}`:''}</div></div>`;}
 const boxPrice=d=>Number(d.boxSum||0)/Number(d.boxQ||1);
 const factDue=d=>{const n=Number(dr.box[docKey(d)]||0);return Math.max(0,Math.round((Number(d.collect||0)-(Number(d.boxQ)>0?Math.min(n,Number(d.boxQ))*boxPrice(d):0))*100)/100);};
 function dueNow(){return Math.round(cur.docs.reduce((a,d)=>a+(isPay(d)?Number(d.collect||0):(d.fact&&dr.inv[docKey(d)]!=='refuse'?factDue(d):0)),0)*100)/100;}
@@ -604,7 +612,7 @@ const canPay=d=>isInv(d)&&!d.fact&&!/акційна|бонусна/i.test(d.type
 function pinvOk(){return Object.keys(dr.pinv).every(k=>Number(dr.pinv[k])>0);}
 function xOk(){return pinvOk()&&(!dr.xon||Number(dr.xsum)>0);}
 const retWhyOk=()=>work().filter(isRet).every(d=>{const v=retState(d);return !(v==='part'||v==='refuse')||!!dr.why[docKey(d)];});
-function ready(){if(dr.whole)return true;if(!xOk())return false;return cashOk()&&work().every(d=>dr.inv[docKey(d)])&&retWhyOk()&&(!needPerm()||!!dr.perm);}
+function ready(){if(dr.whole)return true;if(!xOk())return false;return boxOk()&&cashOk()&&work().every(d=>dr.inv[docKey(d)])&&retWhyOk()&&(!needPerm()||!!dr.perm);}
 function saveTxt(){return ready()?'Зберегти і далі':!dr.whole&&!xOk()?'Вкажіть суму оплати':!dr.whole&&!boxOk()?'Відмітьте, чи повернули ящики':!dr.whole&&!cashOk()?'Відмітьте кошти':needPerm()&&!dr.perm&&work().every(d=>dr.inv[docKey(d)])?'Потрібен дозвіл логіста':work().every(d=>dr.inv[docKey(d)])&&!retWhyOk()?'Вкажіть, чому забрали не все':'Відмітьте всі документи';}
 function cashState(){if(dr.got==null||isNaN(dr.got))return 'Ще не відмічено';const r=dueNow()-dr.got;
   return r>0.005?`Забрав <b>${uah(dr.got)}</b> · не доотримано <b class="red">${uah(r)}</b>`:r<-0.005?`Забрав <b>${uah(dr.got)}</b> · більше на ${uah(-r)} — перевірте`:`Забрав усю суму <b>${uah(dr.got)}</b>`;}
@@ -630,6 +638,7 @@ function docCard(d){
   ${d.agent?`<div class="ag">Торговий: ${esc(d.agent)}${d.phone?` · <a href="tel:${esc(d.phone.replace(/[^\d+]/g,''))}">${esc(d.phone)}</a>`:''}</div>`:''}
   <div class="ib" style="grid-template-columns:repeat(${Object.keys(opts).length},minmax(0,1fr))">${Object.keys(opts).map(o=>`<button data-d="${esc(k)}" data-v="${o}" class="${v===o?'on':''}"${dr.whole?' disabled':''}>${opts[o]}</button>`).join('')}</div>
   ${rs?`<div class="reasons">${rs.map(r=>`<button data-wd="${esc(k)}" data-w="${esc(r)}" class="${dr.why[k]===r?'on':''}">${esc(r)}</button>`).join('')}</div>`:''}
+  ${!d.fact&&Number(d.boxQ)>0&&v!=='refuse'&&!dr.whole?boxCard(d):''}
   ${payBox(d,k,v)}</div>`;
 }
 function payBox(d,k,v){
@@ -661,11 +670,7 @@ function draw(){
   const cash=!hasDue()?'':`<div class="lbl">1. Гроші — оберіть один варіант</div><div class="cash"><div class="ct">Забрати</div><div class="cv">${uah(dn)}</div>
     <div class="cd">${t.docs.filter(d=>d.fact&&!isPay(d)).map(d=>dr.inv[docKey(d)]==='refuse'?`<s>${esc(d.no)} по факту — ${uah(d.collect)}</s> відмова, не збирати`:`${esc(d.no)} по факту — <b>${uah(factDue(d))}</b>${Number(d.boxQ)>0&&dr.box[docKey(d)]>0?` <small>(без ${dr.box[docKey(d)]} ящ.)</small>`:''}`).join('<br>')}
     ${pays.map(d=>`<br><b>Оплата за попередні накладні — ${uah(d.collect)}</b>${d.note?' ('+esc(d.note)+')':''}`).join('')}</div>
-    ${boxDocs().map(d=>{const k=docKey(d),q=Number(d.boxQ),n=dr.box[k],full=Number(d.collect||0),no=Math.round((full-Number(d.boxSum||0))*100)/100;
-      return `<div class="boxq"><div class="bh">📦 Ящики за ${esc(d.no)}: ${q} шт на ${uah(d.boxSum)}</div><div class="bs">Повернули ящики — гроші за них не беремо</div>
-      <div class="bb"><button data-bx="${esc(k)}" data-n="0" class="${n===0?'on':''}"${dr.whole?' disabled':''}>Ящики НЕ повернули · взяти ${uah(full)}</button>
-      <button data-bx="${esc(k)}" data-n="${q}" class="${n===q?'on':''}"${dr.whole?' disabled':''}>Ящики повернули (${q} шт) · взяти ${uah(no)}</button></div>
-      <div class="bp${n>0&&n<q?' on':''}"><span class="bl">Повернули частину ящиків:</span><button data-bm="${esc(k)}" data-dl="-1"${dr.whole?' disabled':''}>−</button><b>${n==null?'—':n+' шт'}</b><button data-bm="${esc(k)}" data-dl="1"${dr.whole?' disabled':''}>+</button>${n>0&&n<q?` → ${uah(factDue(d))}`:''}</div></div>`;}).join('')}
+    ${boxDocsFact().map(boxCard).join('')}
     ${savedCash(s,dn)}
     <div class="cbt">
       <button class="m-all${dr.cmode==='all'?' on':dr.cmode?' dim':''}" data-a="cashall"${dr.whole?' disabled':''}>${dr.cmode==='all'?'<span class="sel">✓ вибрано</span>':''}✅ Забрав усю суму · ${uah(dn)}</button>
