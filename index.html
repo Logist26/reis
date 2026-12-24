@@ -103,7 +103,11 @@ input,textarea,select{font:inherit;font-size:16px}
 .cbt .m-all{background:#e3f4e7;color:#14632f;border-color:#9fd3aa}.cbt .m-all.on{background:var(--ok);color:#fff;border-color:var(--ok)}
 .cbt .m-part{background:#fff1dc;color:#8a4a00;border-color:#f3c98a}.cbt .m-part.on{background:#e98a00;color:#fff;border-color:#e98a00}
 .cbt .m-none{background:#fde6e6;color:#a01d24;border-color:#f0a9ac}.cbt .m-none.on{background:var(--bad);color:#fff;border-color:var(--bad)}
-.cbt button.dim{opacity:.55}
+.cbt button.on{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important;border-width:3px}
+.cbt button.dim{background:#eee!important;color:#9a9a9a!important;border-color:#ddd!important;opacity:1}
+.cbt .sel{float:right;font-size:13px;background:rgba(255,255,255,.28);border-radius:8px;padding:2px 8px;margin-left:6px}
+.savedc{margin-top:10px;border-radius:12px;padding:8px 12px;font-size:15px;font-weight:700}
+.savedc.ok{background:#e3f4e7;color:#14632f}.savedc.chg{background:#fff1dc;color:#8a4a00}
 .cq{margin-top:12px;font-weight:700;font-size:16px}
 .gok{background:#e98a00;color:#fff;font-weight:700;font-size:17px;min-height:48px;min-width:64px;border-radius:12px}
 .reasons.rbig button{min-height:50px;font-size:16px}
@@ -259,7 +263,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px
 // ===== Налаштування =====
 const API='https://script.google.com/macros/s/AKfycbyHNppLQdpxLnCSkKlrC3wxkbL48YuV-H0CB0hPNePkeJjEFPTvPPLA8tNgCU6yCjUm/exec';
 const LOGISTS=['050-341-03-84','050-487-45-44','067-521-16-94'];
-const VER='3.6';
+const VER='3.7';
 const REASONS={part:['Немає грошей на все','Не вистачило товару','Відмовились від позиції','Пошкодження / бій'],
   refuse:['Немає грошей','Не замовляли','Немає продавця / власника','Не та ціна','Прострочка / якість'],
   closed:['Зачинено, нікого немає','Зачинено назавжди','Обідня перерва'],
@@ -525,6 +529,16 @@ function payBox(d,k,v){
   return `<div class="pi"><div class="pib pdone"><div class="pv">✓ Прийнято за накладну: <b>${uah(p)}</b></div>
    <div class="pbt"><button data-pe="${esc(k)}">Змінити суму</button><button data-px="${esc(k)}">Скасувати</button></div></div></div>`;
 }
+// що вже збережено по грошах точки — щоб експедитор бачив останнє збережене і чи він його змінив
+function savedCash(s,dn){
+  if(!s.res||!s.cash||s.cash.got==null)return '';
+  const g=Number(s.cash.got),d=Number(s.cash.due);
+  const txt=g<=0?'грошей немає':g>=d-0.005?'забрав усю суму '+uah(g):'забрав '+uah(g)+' з '+uah(d);
+  const now=dr.got==null?null:Number(dr.got);
+  const chg=now==null||Math.abs(now-g)>0.005||Math.abs(dn-d)>0.005||JSON.stringify(dr.box||{})!==JSON.stringify(s.box||{});
+  return chg?`<div class="savedc chg">⚠ Змінено, ще НЕ збережено. Було${s.rhm?' о '+s.rhm:''}: ${txt}</div>`
+    :`<div class="savedc ok">✓ Збережено${s.rhm?' о '+s.rhm:''}: ${txt}</div>`;
+}
 function draw(){
   const t=cur,s=S(t);const W=work();
   const mlN=t.docs.filter(d=>d.ml).map(d=>d.ml);const mlTxt=mlN.length?(Math.min(...mlN)===Math.max(...mlN)?mlN[0]:Math.min(...mlN)+'–'+Math.max(...mlN)):'';
@@ -539,10 +553,11 @@ function draw(){
       <div class="bb"><button data-bx="${esc(k)}" data-n="0" class="${n===0?'on':''}"${dr.whole?' disabled':''}>Ящики НЕ повернули · взяти ${uah(full)}</button>
       <button data-bx="${esc(k)}" data-n="${q}" class="${n===q?'on':''}"${dr.whole?' disabled':''}>Ящики повернули (${q} шт) · взяти ${uah(no)}</button></div>
       <div class="bp${n>0&&n<q?' on':''}"><span class="bl">Повернули частину ящиків:</span><button data-bm="${esc(k)}" data-dl="-1"${dr.whole?' disabled':''}>−</button><b>${n==null?'—':n+' шт'}</b><button data-bm="${esc(k)}" data-dl="1"${dr.whole?' disabled':''}>+</button>${n>0&&n<q?` → ${uah(factDue(d))}`:''}</div></div>`;}).join('')}
+    ${savedCash(s,dn)}
     <div class="cbt">
-      <button class="m-all${dr.cmode==='all'?' on':dr.cmode?' dim':''}" data-a="cashall"${dr.whole?' disabled':''}>✅ Забрав усю суму · ${uah(dn)}</button>
-      <button class="m-part${dr.cmode==='part'?' on':dr.cmode?' dim':''}" data-a="cashpart"${dr.whole?' disabled':''}>✏️ Забрав частину</button>
-      <button class="m-none${dr.cmode==='none'?' on':dr.cmode?' dim':''}" data-a="cashnone"${dr.whole?' disabled':''}>❌ Грошей немає</button>
+      <button class="m-all${dr.cmode==='all'?' on':dr.cmode?' dim':''}" data-a="cashall"${dr.whole?' disabled':''}>${dr.cmode==='all'?'<span class="sel">✓ вибрано</span>':''}✅ Забрав усю суму · ${uah(dn)}</button>
+      <button class="m-part${dr.cmode==='part'?' on':dr.cmode?' dim':''}" data-a="cashpart"${dr.whole?' disabled':''}>${dr.cmode==='part'?'<span class="sel">✓ вибрано</span>':''}✏️ Забрав частину</button>
+      <button class="m-none${dr.cmode==='none'?' on':dr.cmode?' dim':''}" data-a="cashnone"${dr.whole?' disabled':''}>${dr.cmode==='none'?'<span class="sel">✓ вибрано</span>':''}❌ Грошей немає</button>
     </div>
     ${dr.cmode==='part'?`<label class="cin">Скільки забрали, ₴ <input id="got" type="number" inputmode="decimal" min="0" step="0.01" value="${dr.got==null||dr.got===0?'':dr.got}" enterkeyhint="done"><button class="gok" data-a="gotok">OK</button></label>
     <div class="cs" id="cs">${cashState()}</div>`:dr.cmode==='all'?`<div class="cs" id="cs">${cashState()}</div>`:''}
@@ -625,7 +640,7 @@ $('pane').addEventListener('click',async ev=>{
       box:dr.whole?{}:Object.fromEntries(boxDocs().map(d=>[docKey(d),Number(dr.box[docKey(d)]||0)])),
       extra:!dr.whole&&dr.xon&&Number(dr.xsum)>0?{sum:Math.round(Number(dr.xsum)*100)/100,no:dr.xno.trim(),txt:dr.xno.trim()}:null};
     if(!s.arr&&res!=='skip')s.arr=hm();
-    Object.assign(s,state);
+    Object.assign(s,state);s.rhm=hm();
     const det=dr.whole?(dr.why['*']?' — '+dr.why['*']:''):': '+work().map(d=>`${d.no} — ${(isOther(d)?ORES:IRES)[dr.inv[docKey(d)]].toLowerCase()}${dr.why[docKey(d)]?' ('+dr.why[docKey(d)]+')':''}`).join('; ');
     const cl=state.cash?`. Кошти: забрав ${uah(state.cash.got)} з ${uah(state.cash.due)}${state.cash.why?' ('+state.cash.why+')':''}`:'';
     const xl=Object.keys(state.pinv).map(k=>{const d=cur.docs.find(x=>docKey(x)===k);return `. Оплата за накладну ${d?d.no:k}: ${uah(state.pinv[k])}`;}).join('')
